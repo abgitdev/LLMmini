@@ -1,0 +1,5 @@
+[
+  {"tools": ["read_file", "write_file"], "selectedLine": "Selected file_changes tools: write_file.", "start": 1, "end": 160},
+  {"tools": ["git_diff", "git_status", "read_file"], "selectedLine": "Selected git tools: git_status, git_diff.", "start": 103, "end": 241},
+  {"tools": ["read_file", "unavailable_runtime_name"], "selectedLine": "", "start": 2048, "end": 2111}
+]

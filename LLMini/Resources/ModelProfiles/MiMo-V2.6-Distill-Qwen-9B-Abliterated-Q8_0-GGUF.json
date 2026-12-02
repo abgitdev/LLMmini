@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "MiMo-V2.6-Distill-Qwen-9B-Abliterated-Q8_0-GGUF",
+  "matches": [
+    {
+      "file": "ggufMetadataPrefix",
+      "sha256": "d713e7f9ec3a52f790f72cb91069590dd8afbed989042189de4d144e110067ad"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": null,
+      "localCard": "README.md",
+      "lines": [
+        {
+          "number": 37,
+          "text": "Text generation is the only evaluated modality; no vision capability is claimed for these GGUF files."
+        },
+        {
+          "number": 56,
+          "text": "Use a llama.cpp build with Qwen3.5 hybrid support. The published scores were obtained under the evaluation settings described below; other settings have not been benchmarked here."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "Qwen3.8-4B-Distill-MLX-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "e78943647f92455c8c60a1f5d5303515108c9c1c677cafaa7a035e0dbc60d64d",
+      "modelType": "qwen3_5"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/RolanDorisTech/Qwen3.8-4B-Distill-MLX-4bit/blob/main/README.md",
+      "localCard": "README.md",
+      "lines": [
+        {
+          "number": 158,
+          "text": "- Sampler: temperature=0.6, top_p=0.95, top_k=20 (Qwen3.5 recommended). Greedy decoding can cause repetition loops."
+        },
+        {
+          "number": 159,
+          "text": "- Output: The model is trained to open responses with a <think> block; allow up to 16,384 new tokens and strip the <think>...</think> span when hiding reasoning from end users."
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "temperature": 0.6,
+    "topP": 0.95,
+    "topK": 20
+  },
+  "generalSampling": {
+    "temperature": 0.6,
+    "topP": 0.95,
+    "topK": 20
+  }
+}

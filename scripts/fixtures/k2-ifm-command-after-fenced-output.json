@@ -1,0 +1,5 @@
+{
+  "finishReason": "stop",
+  "raw": "<think>The sample output was \"sample-output\".</ifm|think>\nOutput:\n\n```\nsample-output\n```\n\nRun the readback:\n<ifm|tool_calls>\n<ifm|tool_call>run_command\n<ifm|arg_key>program</ifm|arg_key>\n<ifm|arg_value>head</ifm|arg_value>\n<ifm|arg_key>arguments</ifm|arg_key>\n<ifm|arg_value>[\"-n\", \"1\", \"edit.txt\"]</ifm|arg_value>\n</ifm|tool_call>\n</ifm|tool_calls>",
+  "sha256": "f063769e6f84d7d761238e9b5659e48b398211f311eda7853975d3243a425c69"
+}

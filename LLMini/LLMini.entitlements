@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Deliberately not sandboxed. Current local artifacts use Apple Development
+	     signing; public distribution requires its own signing/notarization gate.
+	     `xcrun` refuses to run inside
+	     an App Sandbox and children inherit the sandbox, so a sandboxed build
+	     could never build a project or run its tests.
+	     WorkspacePathPolicy contains built-in file tools; the
+	     Safe Shell allowlist and explicit command approvals retain their distinct
+	     scopes. Empty network entitlements do not restrict an unsandboxed
+	     process; approved programs retain the Mac user's host authority. -->
+	<!-- The hardened runtime blocks microphone input without this: the composer's
+	     dictation button records audio for on-device speech recognition. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+</dict>
+</plist>

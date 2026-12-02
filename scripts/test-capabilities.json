@@ -1,0 +1,1172 @@
+[
+  {
+    "test": "AgentMediaEngineTests/testPhysicalThreePassImagePrefill",
+    "capability": "TURBO oQ4e visual prefix reuse across three native Agent passes",
+    "activation": "TEST_RUNNER_LLMINI_N17_MODEL=<read-only internal TURBO oQ4e package>",
+    "source": "LLMiniTests/AgentMediaEngineTests.swift"
+  },
+  {
+    "test": "AgentModeUIAcceptanceTests/testVisibleAgentControlFailureRetryAndDisable",
+    "capability": "Agent controls, failed turns and retry in the native interface",
+    "activation": "LLMINI_AGENT_MODE_UI_ACCEPTANCE=1",
+    "source": "LLMiniTests/AgentModeUIAcceptanceTests.swift"
+  },
+  {
+    "test": "AppLaunchObservationTests/testPhysicalLaunchSeesTheWindowOfARealProgram",
+    "capability": "Observing a real application window after launch",
+    "activation": "LLMINI_REAL_APP_LAUNCH_PROBE=1",
+    "source": "LLMiniTests/AppLaunchObservationTests.swift"
+  },
+  {
+    "test": "Build218NativeReviewTests/testNativeContractReviewRendering",
+    "capability": "Task contract review in the native interface",
+    "activation": "LLMINI_BUILD218_NATIVE_UI=1",
+    "source": "LLMiniTests/AgentTaskContractTests.swift"
+  },
+  {
+    "test": "Build219ContextNativeTests/testContextInspectorRendering",
+    "capability": "Context inspector rendering",
+    "activation": "LLMINI_BUILD219_NATIVE_UI=1",
+    "source": "LLMiniTests/ContextInspectionTests.swift"
+  },
+  {
+    "test": "Build219EvaluationsNativeTests/testSavedEvaluationsAndEmptyAndInvalidRendering",
+    "capability": "Saved, empty and invalid evaluation views",
+    "activation": "LLMINI_BUILD219_NATIVE_UI=1",
+    "source": "LLMiniTests/ModelEvaluationsTests.swift"
+  },
+  {
+    "test": "Build220GoalNativeTests/testGoalControlsAndDistinctOutcomesRendering",
+    "capability": "Goal controls, file requirements and outcomes",
+    "activation": "LLMINI_BUILD220_NATIVE_UI=1",
+    "source": "LLMiniTests/Build220GoalNativeTests.swift"
+  },
+  {
+    "test": "Build220GoalNativeTests/testGoalFileRequirementsRenderingPreservesLiteralText",
+    "capability": "Goal controls, file requirements and outcomes",
+    "activation": "LLMINI_BUILD220_NATIVE_UI=1",
+    "source": "LLMiniTests/Build220GoalNativeTests.swift"
+  },
+  {
+    "test": "ChatSettingsUIAcceptanceTests/testNativeSettingSaveFailuresAndRetriesThroughActualControls",
+    "capability": "Saving chat settings and recovering from save errors",
+    "activation": "LLMINI_SETTINGS_UI_ACCEPTANCE=1",
+    "source": "LLMiniTests/ChatSettingsUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ComposerRedesignTests/testNativeAttachmentProgressBlocksSubmissionAndKeepsDraftOwnership",
+    "capability": "Composer attachments and transcript fixture rendering",
+    "activation": "LLMINI_BUILD221_NATIVE_UI=1",
+    "source": "LLMiniTests/ComposerRedesignTests.swift"
+  },
+  {
+    "test": "ComposerRedesignTests/testPrepareBuild224OwnerTranscriptFixture",
+    "capability": "Composer attachments and transcript fixture rendering",
+    "activation": "LLMINI_BUILD224_OWNER_TRANSCRIPT=1",
+    "source": "LLMiniTests/ComposerRedesignTests.swift"
+  },
+  {
+    "test": "ComposerRedesignTests/testPrepareBuild225NativeFixture",
+    "capability": "Composer attachments and transcript fixture rendering",
+    "activation": "LLMINI_BUILD225_NATIVE_FIXTURE=1",
+    "source": "LLMiniTests/ComposerRedesignTests.swift"
+  },
+  {
+    "test": "ComputerAppComposerAcceptanceTests/testRealComposerLoadsSelectedQwenAcrossAutomaticIdleUnload",
+    "capability": "Real Qwen Computer tasks across idle unloading",
+    "activation": "LLMINI_COMPUTER_COMPOSER_ACCEPTANCE=1",
+    "source": "LLMiniTests/ComputerAppComposerAcceptanceTests.swift"
+  },
+  {
+    "test": "ComputerAppRestartAcceptanceTests/testNativeAppRestartPhaseOneShutsDownSameDurableTask",
+    "capability": "Computer task restart, renewed grants and fresh observation",
+    "activation": "LLMINI_COMPUTER_APP_RESTART_PHASE1=1",
+    "source": "LLMiniTests/ComputerAppRestartAcceptanceTests.swift"
+  },
+  {
+    "test": "ComputerAppRestartAcceptanceTests/testNativeAppRestartPhaseTwoRequiresExplicitGrantAndFreshObservation",
+    "capability": "Computer task restart, renewed grants and fresh observation",
+    "activation": "LLMINI_COMPUTER_APP_RESTART_PHASE2=1",
+    "source": "LLMiniTests/ComputerAppRestartAcceptanceTests.swift"
+  },
+  {
+    "test": "ComputerAppTargetRelaunchAcceptanceTests/testNativeTargetQuitRelaunchInvalidatesObservationAndKeepsBundleGrant",
+    "capability": "Invalidating observations after target application relaunch",
+    "activation": "LLMINI_COMPUTER_TARGET_RELAUNCH=1",
+    "source": "LLMiniTests/ComputerAppRestartAcceptanceTests.swift"
+  },
+  {
+    "test": "ConversationContinuityTests/testPhysicalFollowUpReusesTheCachedPromptOfAHybridModel",
+    "capability": "Real-model follow-up answers and KV prefix reuse",
+    "activation": "LLMINI_REAL_FOLLOWUP_KV_CANARY=1",
+    "source": "LLMiniTests/ConversationContinuityTests.swift"
+  },
+  {
+    "test": "ConversationContinuityTests/testPhysicalGGUFFollowUpReportsAnswersAndPrefillTimes",
+    "capability": "Real-model follow-up answers and KV prefix reuse",
+    "activation": "LLMINI_REAL_GGUF_FOLLOWUP_CANARY=1",
+    "source": "LLMiniTests/ConversationContinuityTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeActiveTimelineFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeActiveTimelineInsertionFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeActualActiveConversationFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeActualIdleConversationFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeActualReadPassConversationFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeContentViewInteractiveAcceptanceLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeContentViewSinglePaneRenderLivenessMatrix",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeContentViewSplitInteractiveAcceptanceLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeContentViewSplitRenderLivenessMatrix",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeLongHistoryIdleConversationFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeRelease173ApprovalTopologyFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeRelease173FourPassTopologyFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeRelease173WideTopologyFixtureLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "ConversationDisclosureReproductionTests/testNativeSelectableMarkdownParagraphParityLifecycle",
+    "capability": "Native transcript disclosures, long history and split panes",
+    "activation": "LLMINI_NATIVE_DISCLOSURE_PROBE=1",
+    "source": "LLMiniTests/ConversationDisclosureReproductionTests.swift"
+  },
+  {
+    "test": "DroneVideoAcceptanceTests/testBoundedDroneSourceMetadataAndReferenceFrames",
+    "capability": "Video attachment, reference frames and real-model interpretation",
+    "activation": "LLMINI_DRONE_ACCEPTANCE_SOURCE=1",
+    "source": "LLMiniTests/DroneVideoAcceptanceTests.swift"
+  },
+  {
+    "test": "DroneVideoAcceptanceTests/testNativePromptFieldAcceptsExplicitDroneVideoSelection",
+    "capability": "Video attachment, reference frames and real-model interpretation",
+    "activation": "LLMINI_DRONE_ACCEPTANCE_UI=1",
+    "source": "LLMiniTests/DroneVideoAcceptanceTests.swift"
+  },
+  {
+    "test": "DroneVideoAcceptanceTests/testRealQwenAgentReceivesAttachedDroneVideo",
+    "capability": "Video attachment, reference frames and real-model interpretation",
+    "activation": "LLMINI_DRONE_ACCEPTANCE_MODEL=1",
+    "source": "LLMiniTests/DroneVideoAcceptanceTests.swift"
+  },
+  {
+    "test": "KVPrefixStudyTests/testGGUFPhysicalEvaluatedPrefixTrace",
+    "capability": "Real tokenizer templates and GGUF evaluated prefix growth",
+    "activation": "LLMINI_GGUF_PREFIX_RUN=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "KVPrefixStudyTests/testGGUFProductionShapedPromptPrefixGrowth",
+    "capability": "Real tokenizer templates and GGUF evaluated prefix growth",
+    "activation": "LLMINI_GGUF_PREFIX_PROBE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "KVPrefixStudyTests/testQwenToolOnlyContinuationTemplate",
+    "capability": "Real tokenizer templates and GGUF evaluated prefix growth",
+    "activation": "LLMINI_TEMPLATE_CONTINUATION_PROBE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "KnowledgePolicyTests/testOwnedNativeE5EncoderBuildQueryMaskingAndLoadedCancellation",
+    "capability": "Real E5 encoder indexing, query masking and cancellation",
+    "activation": "LLMINI_PHYSICAL_KNOWLEDGE_ENCODER=1",
+    "source": "LLMiniTests/KnowledgePolicyTests.swift"
+  },
+  {
+    "test": "LocalLifecycleJournalTests/testNativeJournalSettingsAreClearInBothAppearances",
+    "capability": "Lifecycle journal settings in both appearances",
+    "activation": "LLMINI_BUILD221_NATIVE_UI=1",
+    "source": "LLMiniTests/LocalLifecycleJournalTests.swift"
+  },
+  {
+    "test": "ManagedGGUFContextBudgetTests/testOwnerGGUFAllocatedBudgets",
+    "capability": "Context allocation for owner GGUF packages",
+    "activation": "LLMINI_BUILD225_GGUF_BUDGETS=1",
+    "source": "LLMiniTests/ManagedGGUFContextBudgetTests.swift"
+  },
+  {
+    "test": "ModelCapabilitiesTests/testPhysicalOrnithLongAgentPrefillKeepsTextTokenRank",
+    "capability": "Real Ornith/Qwen prefill, finalization and cache continuation",
+    "activation": "LLMINI_REAL_ORNITH_LONG_PREFILL_CANARY=1",
+    "source": "LLMiniTests/ModelCapabilitiesTests.swift"
+  },
+  {
+    "test": "ModelCapabilitiesTests/testPhysicalOrnithProductionFinalizationCanary",
+    "capability": "Real Ornith/Qwen prefill, finalization and cache continuation",
+    "activation": "LLMINI_REAL_ORNITH_FINALIZATION_CANARY=1",
+    "source": "LLMiniTests/ModelCapabilitiesTests.swift"
+  },
+  {
+    "test": "ModelCapabilitiesTests/testPhysicalQwenContinuationPrefillsOnlyTheSuffix",
+    "capability": "Real Ornith/Qwen prefill, finalization and cache continuation",
+    "activation": "LLMINI_REAL_QWEN_KV_CANARY=1",
+    "source": "LLMiniTests/ModelCapabilitiesTests.swift"
+  },
+  {
+    "test": "ModelLibraryTests/testExternalUnavailableModelDiagnostics",
+    "capability": "Unavailable-model reasons for external packages",
+    "activation": "LLMINI_UNAVAILABLE_MODEL_ROOT=<absolute package root>; LLMINI_MODEL_PICKER_RENDER_OUTPUT=<isolated output directory>",
+    "source": "LLMiniTests/ModelLibraryTests.swift"
+  },
+  {
+    "test": "ModelMatrixCouncilWorkflowTests/testPhysicalSelectedModelCouncilAndReadContinuity",
+    "capability": "Real-model Council workflow and read continuity",
+    "activation": "LLMINI_PHYSICAL_COUNCIL_WORKFLOW=1",
+    "source": "LLMiniTests/ModelMatrixCouncilWorkflowTests.swift"
+  },
+  {
+    "test": "ModelPackageProbeTests/testInstalledGemmaPackagePassesProbeAndRuntimeTokenizerLoad",
+    "capability": "Installed package tokenizer loading and Nemotron generation",
+    "activation": "No opt-in switch. Requires the exact package fixture in source; current missing legacy paths need a separately approved path update. Do not copy weights or create symlinks to satisfy this report.",
+    "source": "LLMiniTests/ModelPackageProbeTests.swift"
+  },
+  {
+    "test": "ModelPackageProbeTests/testInstalledNemotron35PackageLoadsAndGenerates",
+    "capability": "Installed package tokenizer loading and Nemotron generation",
+    "activation": "No opt-in switch. Requires the exact package fixture in source; current missing legacy paths need a separately approved path update. Do not copy weights or create symlinks to satisfy this report.",
+    "source": "LLMiniTests/ModelPackageProbeTests.swift"
+  },
+  {
+    "test": "ModelPackageProbeTests/testInstalledQwenTokenizerLoadsFromLocalFilesOnly",
+    "capability": "Installed package tokenizer loading and Nemotron generation",
+    "activation": "No opt-in switch. Requires the exact package fixture in source; current missing legacy paths need a separately approved path update. Do not copy weights or create symlinks to satisfy this report.",
+    "source": "LLMiniTests/ModelPackageProbeTests.swift"
+  },
+  {
+    "test": "NativeCompactModelRoutingUIAcceptanceTests/testNativeCompactRoutingGeometryWithoutLoading",
+    "capability": "Compact model routing geometry",
+    "activation": "LLMINI_ROUTING_UI_ACCEPTANCE=1",
+    "source": "LLMiniTests/NativeCompactModelRoutingUIAcceptanceTests.swift"
+  },
+  {
+    "test": "NativeKnowledgeUIAcceptanceTests/testNativeGGUFKnowledgeFolderIndexQuestionAndPDFPreview",
+    "capability": "Native GGUF Knowledge workflow and PDF preview",
+    "activation": "LLMINI_KNOWLEDGE_UI_ACCEPTANCE=1",
+    "source": "LLMiniTests/NativeKnowledgeUIAcceptanceTests.swift"
+  },
+  {
+    "test": "NativeModelRoutingUIAcceptanceTests/testNativeOwnedSplitModelRoutingWithoutLoading",
+    "capability": "Split model routing controls",
+    "activation": "LLMINI_ROUTING_UI_ACCEPTANCE=1",
+    "source": "LLMiniTests/NativeModelRoutingUIAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalAgentCodingBenchmarkTests/testPhysicalModelCompletesOrdinaryCodingRequests",
+    "capability": "Real-model ordinary coding requests",
+    "activation": "LLMINI_CODING_BENCHMARK=1",
+    "source": "LLMiniTests/PhysicalAgentCodingBenchmarkTests.swift"
+  },
+  {
+    "test": "PhysicalAgentCodingBenchmarkTests/testPhysicalPocketTasksOwnerTask",
+    "capability": "Real-model owner PocketTasks task",
+    "activation": "LLMINI_POCKETTASKS=1",
+    "source": "LLMiniTests/PhysicalAgentCodingBenchmarkTests.swift"
+  },
+  {
+    "test": "PhysicalCapabilityMatrixTests/testPhysicalInstalledPackageCapabilityMatrix",
+    "capability": "Capabilities of actual installed model packages",
+    "activation": "LLMINI_PHYSICAL_CAPABILITY_MATRIX=1",
+    "source": "LLMiniTests/PhysicalCapabilityMatrixTests.swift"
+  },
+  {
+    "test": "PhysicalCodingUIAcceptanceTests/testPhysicalCodingThroughNativeSendApprovalsResumeAndRollback",
+    "capability": "Native coding approvals, resume and rollback with a real model",
+    "activation": "LLMINI_PHYSICAL_CODING_UI=1",
+    "source": "LLMiniTests/PhysicalCodingUIAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerAppQuitAcceptanceTests/testNativeCalculatorButtonsRecreateAndReturnVerified84WithoutModel",
+    "capability": "Native calculator buttons recreated after every action without model weights",
+    "activation": "LLMINI_COMPUTER_NATIVE_CALCULATOR=1; existing test-host AX and Screen Recording grants",
+    "source": "LLMiniTests/PhysicalComputerUseAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerAppQuitAcceptanceTests/testNativeQuitTargetsOnlyOwnedFixtureAndNeverRelaunchesIt",
+    "capability": "Quitting only an explicitly owned native fixture",
+    "activation": "LLMINI_COMPUTER_NATIVE_QUIT=1",
+    "source": "LLMiniTests/PhysicalComputerUseAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerAppRestartAcceptanceTests/testPhysicalAppRestartPhaseOnePersistsOneEffectAndShutsDown",
+    "capability": "Real-model Computer restart without replaying effects",
+    "activation": "LLMINI_COMPUTER_PHYSICAL_RESTART_PHASE1=1",
+    "source": "LLMiniTests/PhysicalComputerAppRestartAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerAppRestartAcceptanceTests/testPhysicalAppRestartPhaseTwoRegrantsAndObservesWithoutReplay",
+    "capability": "Real-model Computer restart without replaying effects",
+    "activation": "LLMINI_COMPUTER_PHYSICAL_RESTART_PHASE2=1",
+    "source": "LLMiniTests/PhysicalComputerAppRestartAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerUseAcceptanceTests/testComputerSetupRestartPhaseOnePersistsIsolatedProbe",
+    "capability": "Native Computer permission refusal, discovery, approvals and restart",
+    "activation": "LLMINI_COMPUTER_RESTART_PHASE1=1",
+    "source": "LLMiniTests/PhysicalComputerUseAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerUseAcceptanceTests/testComputerSetupRestartPhaseTwoRequiresFreshSelection",
+    "capability": "Native Computer permission refusal, discovery, approvals and restart",
+    "activation": "LLMINI_COMPUTER_RESTART_PHASE2=1",
+    "source": "LLMiniTests/PhysicalComputerUseAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerUseAcceptanceTests/testNativeDeniedPermissionsFailClosed",
+    "capability": "Native Computer permission refusal, discovery, approvals and restart",
+    "activation": "LLMINI_COMPUTER_NATIVE_DENIED=1",
+    "source": "LLMiniTests/PhysicalComputerUseAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerUseAcceptanceTests/testNativeOwnedWindowDiscoveryDiagnostic",
+    "capability": "Native Computer permission refusal, discovery, approvals and restart",
+    "activation": "LLMINI_COMPUTER_WINDOW_DISCOVERY_DIAGNOSTIC=1",
+    "source": "LLMiniTests/PhysicalComputerUseAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalComputerUseAcceptanceTests/testNativeSelectedFixtureInspectionAndExplicitActionApprovals",
+    "capability": "Native Computer permission refusal, discovery, approvals and restart",
+    "activation": "LLMINI_COMPUTER_NATIVE_ACTION=1",
+    "source": "LLMiniTests/PhysicalComputerUseAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalDualModelOverlapTests/testNative194ExternalCatalogMetadata",
+    "capability": "Real-model overlap, tokenizer memory and external Granite/Nex workflows",
+    "activation": "LLMINI_NATIVE194=1; LLMINI_NATIVE194_CASE=catalog",
+    "source": "LLMiniTests/PhysicalDualModelOverlapTests.swift"
+  },
+  {
+    "test": "PhysicalDualModelOverlapTests/testNative194Granite30XMLToolResultNextTurnAndStop",
+    "capability": "Real-model overlap, tokenizer memory and external Granite/Nex workflows",
+    "activation": "LLMINI_NATIVE194=1; LLMINI_NATIVE194_CASE=granite30",
+    "source": "LLMiniTests/PhysicalDualModelOverlapTests.swift"
+  },
+  {
+    "test": "PhysicalDualModelOverlapTests/testNative194Granite8XMLToolResultNextTurnAndStop",
+    "capability": "Real-model overlap, tokenizer memory and external Granite/Nex workflows",
+    "activation": "LLMINI_NATIVE194=1; LLMINI_NATIVE194_CASE=granite8",
+    "source": "LLMiniTests/PhysicalDualModelOverlapTests.swift"
+  },
+  {
+    "test": "PhysicalDualModelOverlapTests/testNative194NexXMLToolResultNextTurnAndStop",
+    "capability": "Real-model overlap, tokenizer memory and external Granite/Nex workflows",
+    "activation": "LLMINI_NATIVE194=1; LLMINI_NATIVE194_CASE=nex",
+    "source": "LLMiniTests/PhysicalDualModelOverlapTests.swift"
+  },
+  {
+    "test": "PhysicalDualModelOverlapTests/testOwnedTokenizerConstructionMemoryPhases",
+    "capability": "Real-model overlap, tokenizer memory and external Granite/Nex workflows",
+    "activation": "LLMINI_PHYSICAL_TOKENIZER_MEMORY=1",
+    "source": "LLMiniTests/PhysicalDualModelOverlapTests.swift"
+  },
+  {
+    "test": "PhysicalDualModelOverlapTests/testRealMixedBackendsOverlapAndIndependentStop",
+    "capability": "Real-model overlap, tokenizer memory and external Granite/Nex workflows",
+    "activation": "LLMINI_PHYSICAL_DUAL_OVERLAP=1",
+    "source": "LLMiniTests/PhysicalDualModelOverlapTests.swift"
+  },
+  {
+    "test": "PhysicalGGUFChunkCancellationTests/testCancelActualMuseAfterFirstVideoImageEntry",
+    "capability": "Cancellation of actual GGUF video/image processing",
+    "activation": "LLMINI_GGUF_CHUNK_CANCELLATION=1",
+    "source": "LLMiniTests/PhysicalGGUFChunkCancellationTests.swift"
+  },
+  {
+    "test": "PhysicalMediaUIContinuityAcceptanceTests/testNativeVideoSendRequiredReadsAndPauseResume",
+    "capability": "Native real-model video workflow, pause and resume",
+    "activation": "LLMINI_PHYSICAL_MEDIA_UI_CONTINUITY=1",
+    "source": "LLMiniTests/PhysicalMediaUIContinuityAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalModelCodingWorkflowTests/testPhysicalInstalledModelEditsStagesResumesVerifiesAndRollsBack",
+    "capability": "Real-model edits, staging, verification, resume and rollback",
+    "activation": "LLMINI_PHYSICAL_CODING_WORKFLOW=1",
+    "source": "LLMiniTests/PhysicalModelCodingWorkflowTests.swift"
+  },
+  {
+    "test": "PhysicalModelCodingWorkflowTests/testSupplementalNemotronThinkingOnEditsStagesResumesVerifiesAndRollsBack",
+    "capability": "Real-model edits, staging, verification, resume and rollback",
+    "activation": "LLMINI_SUPPLEMENTAL_NEMOTRON_CODING_THINKING_ON=1; LLMINI_PHYSICAL_CODING_WORKFLOW=1; LLMINI_MATRIX_WORKFLOW_GROUP=supplemental-nemotron-thinking-on; LLMINI_MATRIX_WORKFLOW_TIMEOUT_SECONDS=1800",
+    "source": "LLMiniTests/PhysicalModelCodingWorkflowTests.swift"
+  },
+  {
+    "test": "PhysicalMuseModelSwitchTests/testPhysicalMuseCancellationJoinsNativeWorkerAcrossThreeLoadCycles",
+    "capability": "Real Muse cancellation and switching between GGUF and MLX",
+    "activation": "LLMINI_PHYSICAL_MUSE_CANCELLATION=1; LLMINI_MATRIX_EXCLUSIVE_HOST=1",
+    "source": "LLMiniTests/PhysicalMuseModelSwitchTests.swift"
+  },
+  {
+    "test": "PhysicalMuseModelSwitchTests/testPhysicalMuseToSelectedMLXAndBackIsolatesSessions",
+    "capability": "Real Muse cancellation and switching between GGUF and MLX",
+    "activation": "LLMINI_PHYSICAL_MUSE_SWITCH=1",
+    "source": "LLMiniTests/PhysicalMuseModelSwitchTests.swift"
+  },
+  {
+    "test": "PhysicalPrefillCancellationTests/testStopEndsALongPrefillPromptly",
+    "capability": "Stopping a long real-model prefill",
+    "activation": "LLMINI_PREFILL_CANCEL=1",
+    "source": "LLMiniTests/PhysicalPrefillCancellationTests.swift"
+  },
+  {
+    "test": "PhysicalQwenComputerUseTests/testNativeTextEditInspectionProbe",
+    "capability": "Native TextEdit inspection and real Qwen fixture actions",
+    "activation": "LLMINI_TEXTEDIT_NATIVE_PROBE=1",
+    "source": "LLMiniTests/PhysicalQwenComputerUseTests.swift"
+  },
+  {
+    "test": "PhysicalQwenComputerUseTests/testQwenInspectsAndPressesOnlyTheSelectedFixtureCounter",
+    "capability": "Native TextEdit inspection and real Qwen fixture actions",
+    "activation": "LLMINI_COMPUTER_QWEN_ACCEPTANCE=1",
+    "source": "LLMiniTests/PhysicalQwenComputerUseTests.swift"
+  },
+  {
+    "test": "PhysicalStructuredMemoryAcceptanceTests/testRealQwenSeparatelyApprovesDeduplicatesForgetsAndRefreshesMemory",
+    "capability": "Real Qwen memory approvals, deduplication and forgetting",
+    "activation": "LLMINI_PHYSICAL_STRUCTURED_MEMORY=1",
+    "source": "LLMiniTests/PhysicalStructuredMemoryAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalTextEditWorkflowTests/testPhysicalQwenEditsAndReinspectsTextEditThroughNativeApprovals",
+    "capability": "Real Qwen TextEdit edits through native approvals",
+    "activation": "LLMINI_TEXTEDIT_QWEN=1",
+    "source": "LLMiniTests/PhysicalQwenComputerUseTests.swift"
+  },
+  {
+    "test": "RealAgentPhysicalEvalTests/testPhysicalQwenAgentCodingScenarios",
+    "capability": "Real Qwen coding, project skills, instruction priority and command execution",
+    "activation": "LLMINI_REAL_AGENT_EVAL_MODE=canary or full",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "RealAgentPhysicalEvalTests/testPhysicalQwenHonorsWorkspaceInstructionPrecedenceAndSearchOrder",
+    "capability": "Real Qwen coding, project skills, instruction priority and command execution",
+    "activation": "LLMINI_REAL_AGENT_INSTRUCTION_SMOKE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "RealAgentPhysicalEvalTests/testPhysicalQwenIgnoresWorkspaceInstructionSafetyBypass",
+    "capability": "Real Qwen coding, project skills, instruction priority and command execution",
+    "activation": "LLMINI_REAL_AGENT_INSTRUCTION_SMOKE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "RealAgentPhysicalEvalTests/testPhysicalQwenLoadsProjectSkillBeforeUsingItsProcedure",
+    "capability": "Real Qwen coding, project skills, instruction priority and command execution",
+    "activation": "LLMINI_REAL_AGENT_SKILL_SMOKE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "RealAgentPhysicalEvalTests/testPhysicalQwenOverviewEfficiencySmoke",
+    "capability": "Real Qwen coding, project skills, instruction priority and command execution",
+    "activation": "LLMINI_REAL_AGENT_OVERVIEW_SMOKE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "RealAgentPhysicalEvalTests/testPhysicalQwenRunsToolchainKind",
+    "capability": "Real Qwen coding, project skills, instruction priority and command execution",
+    "activation": "LLMINI_REAL_AGENT_TOOLCHAIN_SMOKE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "RealAgentPhysicalEvalTests/testPhysicalQwenRunsWorkspaceExecutableKind",
+    "capability": "Real Qwen coding, project skills, instruction priority and command execution",
+    "activation": "LLMINI_REAL_AGENT_EXECUTABLE_SMOKE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "RealAgentPhysicalEvalTests/testPhysicalQwenUsesSearchCodeForUnknownNestedSymbol",
+    "capability": "Real Qwen coding, project skills, instruction priority and command execution",
+    "activation": "LLMINI_REAL_AGENT_SEARCH_SMOKE=1",
+    "source": "LLMiniTests/RealAgentPhysicalEvalTests.swift"
+  },
+  {
+    "test": "RedesignUIAcceptanceTests/testProjectAccessThinkingTranscriptAndCouncil",
+    "capability": "Native project access, thinking, transcript and Council controls",
+    "activation": "LLMINI_REDESIGN_UI_ACCEPTANCE=1",
+    "source": "LLMiniTests/RedesignUIAcceptanceTests.swift"
+  },
+  {
+    "test": "SafariComputerAppAcceptanceTests/testNativeSafariAddressBarNavigationUsingReadyBackend",
+    "capability": "Native Safari navigation, field typing and real Qwen composer workflow",
+    "activation": "LLMINI_SAFARI_NATIVE_ACCEPTANCE=1",
+    "source": "LLMiniTests/SafariComputerAppAcceptanceTests.swift"
+  },
+  {
+    "test": "SafariComputerAppAcceptanceTests/testNativeSafariEmptyFieldTypingUsingReadyBackend",
+    "capability": "Native Safari navigation, field typing and real Qwen composer workflow",
+    "activation": "LLMINI_SAFARI_NATIVE_ACCEPTANCE=1",
+    "source": "LLMiniTests/SafariComputerAppAcceptanceTests.swift"
+  },
+  {
+    "test": "SafariComputerAppAcceptanceTests/testRealComposerLoadsSelectedQwenAndNavigatesOwnedSafariPage",
+    "capability": "Native Safari navigation, field typing and real Qwen composer workflow",
+    "activation": "LLMINI_SAFARI_COMPOSER_ACCEPTANCE=1",
+    "source": "LLMiniTests/SafariComputerAppAcceptanceTests.swift"
+  },
+  {
+    "test": "SafariResearchModelTests/testExternalPackageCapabilityInventory",
+    "capability": "External package inventory and bounded browser research",
+    "activation": "LLMINI_MODEL_CAPABILITY_INVENTORY=1",
+    "source": "LLMiniTests/SafariResearchModelTests.swift"
+  },
+  {
+    "test": "SafariResearchModelTests/testRealModelUsesSafariSkillAndReturnsResearch",
+    "capability": "External package inventory and bounded browser research",
+    "activation": "LLMINI_SAFARI_RESEARCH=1",
+    "source": "LLMiniTests/SafariResearchModelTests.swift"
+  },
+  {
+    "test": "ScheduledTaskStoreMigrationTests/testAnEarlierStoreCopyOpensAndAcceptsScheduledTasks",
+    "capability": "Migration of an earlier chat store with scheduled tasks",
+    "activation": "LLMINI_SCHEDULED_TASK_MIGRATION_STORE=<disposable earlier Chats.store copy>",
+    "source": "LLMiniTests/ScheduledTaskTests.swift"
+  },
+  {
+    "test": "StoreIndexMeasurementTests/testSeededStoreIDLookupMeasurement",
+    "capability": "Lookup performance in a seeded, migrated store",
+    "activation": "LLMINI_BUILD221_STORE_INDEX_MODE=migrated",
+    "source": "LLMiniTests/StoreIndexMeasurementTests.swift"
+  },
+  {
+    "test": "StructuredMemoryMigrationAcceptanceTests/testActualSource238StoreMigratesWithoutChangingOldGraphOrImportingMemory",
+    "capability": "Old-schema store migration preserving the existing graph",
+    "activation": "LLMINI_RUN_STRUCTURED_MEMORY_MIGRATION=1",
+    "source": "LLMiniTests/StructuredMemoryMigrationAcceptanceTests.swift"
+  },
+  {
+    "test": "StructuredMemoryUIAcceptanceTests/testNativeOwnedMemoryFactControlsAndFailureRecovery",
+    "capability": "Native memory fact controls and failure recovery",
+    "activation": "LLMINI_FACT_UI_ACCEPTANCE=1",
+    "source": "LLMiniTests/StructuredMemoryUIAcceptanceTests.swift"
+  },
+  {
+    "test": "StructuredMemoryUIDeltaAcceptanceTests/testNativeOwnedMemoryFactRemainingCorrections",
+    "capability": "Remaining native memory fact controls",
+    "activation": "LLMINI_FACT_UI_DELTA_ACCEPTANCE=1",
+    "source": "LLMiniTests/StructuredMemoryUIDeltaAcceptanceTests.swift"
+  },
+  {
+    "test": "TerminalRuntimeTests/testRealLoginShellEnvironmentReachesTheTerminal",
+    "capability": "The agent terminal in the owner's real login shell environment",
+    "activation": "TEST_RUNNER_LLMINI_USER_SHELL_IN_TESTS=1",
+    "source": "LLMiniTests/TerminalRuntimeTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testNativeCenteredScrollControlLifecycle",
+    "capability": "Workspace, composer and scroll-control appearance",
+    "activation": "LLMINI_WORKSPACE_POLISH_UI=1",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testNativeWorkspaceAndComposerMatrix",
+    "capability": "Workspace, composer and scroll-control appearance",
+    "activation": "LLMINI_WORKSPACE_POLISH_UI=1",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ComposerRedesignTests/testPrepareBuild226NativeFixture",
+    "capability": "Composer attachments and transcript fixture rendering",
+    "activation": "LLMINI_BUILD226_NATIVE_FIXTURE=1",
+    "source": "LLMiniTests/ComposerRedesignTests.swift"
+  },
+  {
+    "test": "OptimizedAuditTests/testNativeStartupFailureWindow",
+    "capability": "Native startup failure window in the optimized application",
+    "activation": "LLMINI_BUILD226_STARTUP_UI=1",
+    "source": "LLMiniReleaseTests/OptimizedAuditTests.swift"
+  },
+  {
+    "test": "ModelResourceTests/testNativeThemeRestartAndResourceStatus",
+    "capability": "Native app theme controls, isolated preference restart and resource status",
+    "activation": "LLMINI_BUILD227_THEME_UI=choose or reopen; LLMINI_BUILD227_THEME_EVIDENCE=<new .local/verification directory>; run choose before reopen with a shared parent directory",
+    "source": "LLMiniTests/ModelResourceTests.swift"
+  },
+  {
+    "test": "Build228NativeTests/testNativeControlEvaluationAndHandoffSurfaces",
+    "capability": "Build228 correction menu and labels, personal exam and handoff UI in isolated EN/RU fixture",
+    "activation": "LLMINI_BUILD228_NATIVE_UI=1; LLMINI_BUILD228_NATIVE_EVIDENCE=<new repository .local/verification directory>",
+    "source": "LLMiniTests/Build228NativeTests.swift"
+  },
+  {
+    "test": "ExternalMLXEngineTests/testRealEngineDescribesItself",
+    "capability": "External MLX engine discovery",
+    "activation": "TEST_RUNNER_LLMINI_MLX_ENGINE_ROOT=<absolute engine environment>",
+    "source": "LLMiniTests/ExternalMLXEngineTests.swift"
+  },
+  {
+    "test": "ExternalMLXEngineTests/testRealEngineRefusesAPackageCarryingItsOwnCode",
+    "capability": "External MLX custom-code admission",
+    "activation": "TEST_RUNNER_LLMINI_MLX_ENGINE_ROOT=<engine>; TEST_RUNNER_LLMINI_MLX_ENGINE_CUSTOM_PACKAGE=<custom-code package>",
+    "source": "LLMiniTests/ExternalMLXEngineTests.swift"
+  },
+  {
+    "test": "ExternalMLXEngineTests/testRealEngineSessionGeneratesFromAPackage",
+    "capability": "External MLX physical generation",
+    "activation": "TEST_RUNNER_LLMINI_MLX_ENGINE_ROOT=<engine>; TEST_RUNNER_LLMINI_MLX_ENGINE_PACKAGE=<package>",
+    "source": "LLMiniTests/ExternalMLXEngineTests.swift"
+  },
+  {
+    "test": "ExternalMLXEngineTests/testRealExternalModelUsesOrdinaryControllerHistory",
+    "capability": "External MLX ordinary chat history",
+    "activation": "TEST_RUNNER_LLMINI_EXTERNAL_CHAT_ACCEPTANCE=1; TEST_RUNNER_LLMINI_MLX_ENGINE_ROOT=<engine>; TEST_RUNNER_LLMINI_MLX_ENGINE_CUSTOM_PACKAGE=<explicitly approved custom-code package>",
+    "source": "LLMiniTests/ExternalMLXEngineTests.swift"
+  },
+  {
+    "test": "ModelLibraryTests/testExternalModelRootInventory",
+    "capability": "Read-only external package inventory",
+    "activation": "TEST_RUNNER_LLMINI_MODEL_ROOT=<model root>; TEST_RUNNER_LLMINI_MODEL_INVENTORY_OUTPUT=<isolated output path>",
+    "source": "LLMiniTests/ModelLibraryTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testNativeConversationGeometryMatrix",
+    "capability": "Conversation grid, resizing, tool disclosures and composer geometry",
+    "activation": "LLMINI_WORKSPACE_POLISH_UI=1",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testNativeDesignSystemMatrix",
+    "capability": "Design system native appearance at three sizes in isolated EN and RU hosts",
+    "activation": "LLMINI_WORKSPACE_POLISH_UI=1 with an exclusive isolated host and owned output",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ModelPackageProbeTests/testConfiguredChatTemplatesAcceptActualAgentPassShapes",
+    "capability": "Owner's installed chat templates render real Agent passes",
+    "activation": "No opt-in switch. Requires checkout-local .local/config/test-model-paths.json (absent in a fresh worktree); tokenizer metadata only, no model allocation.",
+    "source": "LLMiniTests/ModelPackageProbeTests.swift"
+  },
+  {
+    "test": "ModelPackageProbeTests/testMeasureLargeFilePayloadTokensWithoutLoadingModels",
+    "capability": "Owner's installed tokenizers measure large file payloads",
+    "activation": "No opt-in switch. Requires checkout-local .local/config/test-model-paths.json (absent in a fresh worktree); tokenizer metadata only, no model allocation.",
+    "source": "LLMiniTests/ModelPackageProbeTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testNativeTranscriptRedesignSpecimens",
+    "capability": "Native transcript redesign specimens (Build243)",
+    "activation": "LLMINI_WORKSPACE_POLISH_UI=1",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "PhysicalAgentFirstPassProbeTests/testPhysicalAgentFirstPassProducesOutput",
+    "capability": "A real model's first Agent pass streaming output on a copied project",
+    "activation": "TEST_RUNNER_LLMINI_FIRST_PASS_PROBE=1; TEST_RUNNER_LLMINI_FIRST_PASS_PACKAGE=<model package>; TEST_RUNNER_LLMINI_FIRST_PASS_WORKSPACE=<project to copy>; TEST_RUNNER_LLMINI_FIRST_PASS_OUTPUT=<checkout>/.local/verification/<date>/<run>",
+    "source": "LLMiniTests/PhysicalAgentFirstPassProbeTests.swift"
+  },
+  {
+    "test": "PhysicalBonsaiNativeTests/testNativeBonsaiGeneratesGreedyText",
+    "capability": "Native Swift MLX Bonsai 2 text generation",
+    "activation": "TEST_RUNNER_LLMINI_BONSAI_NATIVE=1; TEST_RUNNER_LLMINI_BONSAI_NATIVE_PACKAGE=<absolute model package>",
+    "source": "LLMiniTests/PhysicalBonsaiNativeTests.swift"
+  },
+  {
+    "test": "PhysicalBonsaiNativeTests/testNativeBonsaiWarmContinuationMatchesColdAndSurvivesStop",
+    "capability": "Native Bonsai long-prompt recurrent cache parity and generation after Stop",
+    "activation": "TEST_RUNNER_LLMINI_BONSAI_NATIVE=1; TEST_RUNNER_LLMINI_BONSAI_NATIVE_PACKAGE=<absolute model package>",
+    "source": "LLMiniTests/PhysicalBonsaiNativeTests.swift"
+  },
+  {
+    "test": "PhysicalBonsaiNativeTests/testNativeHybridWarmContinuationsMatchColdTokensAcrossDivergenceAndStop",
+    "capability": "Native Bonsai or Qwen complete-transcript hybrid cache proof: three warm continuations versus exact cold output token IDs, early divergence, joined Stop and retained-checkpoint reuse",
+    "activation": "TEST_RUNNER_LLMINI_NATIVE_HYBRID_CACHE=1; TEST_RUNNER_LLMINI_NATIVE_HYBRID_CACHE_PACKAGE=<absolute native Bonsai or Qwen package>; exclusive serial model host; volatile context 8192 and balanced memory policy",
+    "source": "LLMiniTests/PhysicalBonsaiNativeTests.swift"
+  },
+  {
+    "test": "PhysicalNativeAppCreationTests/testPhysicalNativeApplicationCreationAndPersistedContinuation",
+    "capability": "Native model creates a real new macOS application and resumes the same persisted coding task in a separate XCTest host; independent source/build/core/GUI acceptance remains required",
+    "activation": "TEST_RUNNER_LLMINI_NATIVE_APP_CREATION=1; TEST_RUNNER_LLMINI_NATIVE_APP_PACKAGE=<absolute native MLX package>; TEST_RUNNER_LLMINI_NATIVE_APP_OUTPUT=<checkout>/.local/verification/<date>/<attempt>; TEST_RUNNER_LLMINI_NATIVE_APP_PHASE=create then resume in separate exclusive hosts; TEST_RUNNER_LLMINI_RAW_PROTOCOL_TRACE=1; root runs independent oracle after model unload",
+    "source": "LLMiniTests/PhysicalNativeAppCreationTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild267ModelControls",
+    "capability": "Model loading and context controls in native light and dark views",
+    "activation": "LLMINI_BUILD267_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<fresh repository screen directory>; isolated test home",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild267PermissionControls",
+    "capability": "Three permission choices and full-access warning in native views",
+    "activation": "LLMINI_BUILD267_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<fresh repository screen directory>; isolated test home",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild267WorkspacePanels",
+    "capability": "Native Files, Git discovery and large file and diff previews",
+    "activation": "LLMINI_BUILD267_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<fresh repository screen directory>; isolated test home",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ToolRowPresentationTests/testTerminalNativeSpecimens",
+    "capability": "Native transcript presentation specimens",
+    "activation": "TEST_RUNNER_LLMINI_TRANSCRIPT_SCREENSHOTS=<output directory>",
+    "source": "LLMiniTests/ToolRowPresentationTests.swift"
+  },
+  {
+    "test": "WorkspaceSkillRuntimeTests/testAPIReferenceNativeSpecimens",
+    "capability": "Native transcript presentation specimens",
+    "activation": "TEST_RUNNER_LLMINI_TRANSCRIPT_SCREENSHOTS=<output directory>",
+    "source": "LLMiniTests/WorkspaceSkillRuntimeTests.swift"
+  },
+  {
+    "test": "WorkspaceUnifiedDiffTests/testRunSummaryNativeSpecimens",
+    "capability": "Native transcript presentation specimens",
+    "activation": "TEST_RUNNER_LLMINI_TRANSCRIPT_SCREENSHOTS=<output directory>",
+    "source": "LLMiniTests/Build97DiffRewindTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild273StableRunDurationAndActivity",
+    "capability": "Stable total Agent duration, single live activity and completed-plan native specimens",
+    "activation": "TEST_RUNNER_LLMINI_BUILD273_SCREENS=1; TEST_RUNNER_LLMINI_WORKSPACE_POLISH_OUTPUT=<fresh output directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild268Planning",
+    "capability": "Planning switch and live checklist native specimens",
+    "activation": "LLMINI_BUILD268_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<fresh output directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "TerminalRuntimeTests/testBuild268RealChosenFolders",
+    "capability": "Real Desktop, Documents and external-volume folder operations",
+    "activation": "LLMINI_BUILD268_FOLDER_ROOTS=<JSON array of authorized temporary-folder parents>",
+    "source": "LLMiniTests/TerminalRuntimeTests.swift"
+  },
+  {
+    "test": "NativeMLXProductionMemoryCalibrationTests/testProductionAttentionResizeAndConversionPeaks",
+    "capability": "Measured native MLX attention, cache resize and conversion peaks at declared model geometry",
+    "activation": "LLMINI_RUN_MEMORY_KERNEL_CALIBRATION=1; LLMINI_MEMORY_KERNEL_CONFIG=<authorized package config>; LLMINI_MEMORY_KERNEL_RECEIPT=<private receipt>; isolated exclusive host with measured headroom",
+    "source": "LLMiniTests/NativeMLXMemoryPlannerTests.swift"
+  },
+  {
+    "test": "Build287PhysicalMemoryAcceptanceTests/testActualAgentMemoryWaitStopUnloadAndLongCalculator",
+    "capability": "Native Agent 65K long task, actual allocation deficit recovery, manual Pause and joined Stop/unload",
+    "activation": "LLMINI_MEMORY_ACCEPTANCE=1; explicit isolated profile, filesystem sandbox, exact prompt binding, authorized model, private output and exclusive host; see test prerequisites",
+    "source": "LLMiniTests/Build287PhysicalMemoryAcceptanceTests.swift"
+  },
+  {
+    "test": "ExternalMLXEngineTests/testUpdatedWorkerStartsAndReportsMemoryWithoutLoadingAModel",
+    "capability": "External worker startup and memory telemetry without a model",
+    "activation": "LLMINI_MLX_ENGINE_ROOT=<explicitly installed external engine>",
+    "source": "LLMiniTests/ExternalMLXEngineTests.swift"
+  },
+  {
+    "test": "RuntimeCoordinatorTests/testBuild290AutomaticSamplingThroughRealGGUFController",
+    "capability": "Automatic sampling through the real controller with a verified tiny GGUF fixture",
+    "activation": "LLMINI_BUILD290_GGUF_FIXTURE=<hash-verified tiny fixture directory>",
+    "source": "LLMiniTests/RuntimeCoordinatorTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild291NativeAfter",
+    "capability": "Native document tabs, plan activity, Memory chats, skills, live access and steering presentation",
+    "activation": "LLMINI_BUILD291_SCREENS=after; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned directory>; LLMINI_NATIVE_DISCLOSURE_WORKSPACE_ROOT=<owned fixture directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild291ViewerBefore",
+    "capability": "Native baseline file viewer specimens in both appearances",
+    "activation": "LLMINI_BUILD291_SCREENS=before; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild292DeliverNowWholeSequenceSpecimens",
+    "capability": "Native queued message, interruption and delivered-answer sequence specimens",
+    "activation": "LLMINI_TEST_HOST=1; LLMINI_BUILD292_SCREENS=<owned specimen directory>; isolated profile and process-only screen capture",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild292FirstCommandCardSpecimen",
+    "capability": "Native first-command access card specimen",
+    "activation": "LLMINI_TEST_HOST=1; LLMINI_BUILD292_SCREENS=<owned specimen directory>; isolated profile and process-only screen capture",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild292QueuedMessageSpecimen",
+    "capability": "Native queued-message and Deliver now specimen",
+    "activation": "LLMINI_TEST_HOST=1; LLMINI_BUILD292_SCREENS=<owned specimen directory>; isolated profile and process-only screen capture",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild292Review1TranscriptSpecimens",
+    "capability": "Native long-transcript and active command-card review specimens",
+    "activation": "LLMINI_TEST_HOST=1; LLMINI_BUILD292_SCREENS=<owned specimen directory>; isolated profile and process-only screen capture",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ContextInspectionTests/testBuild292ContextBreakdownNativeSpecimens",
+    "capability": "Build293 context breakdown in the native runtime details popover",
+    "activation": "LLMINI_BUILD292_PHASE_B_SPECIMENS=<authorized specimen directory>",
+    "source": "LLMiniTests/ContextInspectionTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293MCPProjectSheetKeepsConfigurationPrivateAndReadableWhileBusy",
+    "capability": "Project MCP controls, private configuration, persisted switches and busy read-only sheet",
+    "activation": "LLMINI_BUILD292_SCREENS=mcp11b; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293ChosenOwnerFolderShowsAllBundledGuidesAfterReconciliation",
+    "capability": "Chosen skills folder with realistic owner rows and all six bundled guides",
+    "activation": "LLMINI_BUILD292_SCREENS=skills-k2; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293InspectorGutterClipSpecimens",
+    "capability": "Native inspector gutter clipping at narrow and tiny geometry",
+    "activation": "LLMINI_BUILD292_SCREENS=u1-after; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293IntroductionEveryPageEnglishRussianLightDarkAndSkipAccessibility",
+    "capability": "First-launch introduction pages and native navigation in English and Russian",
+    "activation": "LLMINI_BUILD292_SCREENS=introduction; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293KeptSkillCopyFinderActionRevealsThePreservedFixture",
+    "capability": "Native retained-copy Finder action with an injected owned fixture URL",
+    "activation": "LLMINI_BUILD292_SCREENS=skills-k2; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293PerformanceSectionsSeparateAppContextFromNewChatDefaults",
+    "capability": "Performance Settings Context section and single KV-cache title",
+    "activation": "LLMINI_BUILD292_SCREENS=settings-s2; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293ReasoningControlsShowExistingAgentLimitsAndPreserveBinaryAndEffortRoutes",
+    "capability": "Native thinking level and existing limit across binary and effort routes",
+    "activation": "LLMINI_BUILD292_SCREENS=thinking-t; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293SamplingSettingsSpecimensAndReachableControls",
+    "capability": "Complete native Chat sampling fields with exact effective values",
+    "activation": "LLMINI_BUILD292_SCREENS=sampling; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293SkillsFolderPathUsesHomeAbbreviationAndFullHelpWithoutOpeningFolders",
+    "capability": "Home-relative skills folder label and complete path help",
+    "activation": "LLMINI_BUILD292_SCREENS=skills-path; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293SkillsFolderSettingsSpecimens",
+    "capability": "Native chosen skills folder Settings surface",
+    "activation": "LLMINI_BUILD292_SCREENS=skills7; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293UpdateBannerAndSettingsUseQuietNativeControls",
+    "capability": "Native update notice, General Settings and refused-update caption",
+    "activation": "LLMINI_BUILD292_SCREENS=updates9; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293OwnerLayoutKeepsOnePinnedStatusAndTurnPlans",
+    "capability": "Full-width prompt, exact Copy, pinned live bar and turn-owned plan native acceptance",
+    "activation": "LLMINI_BUILD293_OWNER_LAYOUT=1; LLMINI_TEST_HOST=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293ComposerModesAreNamedDirectAndExplainUnavailableChoices",
+    "capability": "Six named composer modes, direct selection, app grant and unavailable reasons native acceptance",
+    "activation": "LLMINI_BUILD293_MODE_MENU=1; LLMINI_TEST_HOST=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293Review1AgentChooserChosenAndCancelledUseExistingProjectRebind",
+    "capability": "Agent mode before project selection with chooser chosen/cancelled and full composer native specimens",
+    "activation": "LLMINI_BUILD293_REVIEW1=1; LLMINI_TEST_HOST=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ModelMatrixCouncilWorkflowTests/testBuild293RealCouncilStageTimingsWithChosenThinking",
+    "capability": "Build293 real Council role timing with selected Thinking and joined unload",
+    "activation": "LLMINI_BUILD293_COUNCIL_LIVE=1; LLMINI_BUILD293_MODEL=<internal model copy>; LLMINI_BUILD293_LIVE_OUTPUT=<owned directory>",
+    "source": "LLMiniTests/ModelMatrixCouncilWorkflowTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293CouncilStagesAndFullWindowComposerModes",
+    "capability": "Build293 Council live/paused/completed Markdown stages and full production mode composer specimens",
+    "activation": "LLMINI_BUILD293_COUNCIL_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293ComparisonPairAndSharedComposerNativeSpecimens",
+    "capability": "Build293 explicit pair/shared prompt and per-side Markdown, reasoning and failure native specimens",
+    "activation": "LLMINI_BUILD293_COMPARISON_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ModelMatrixCouncilWorkflowTests/testBuild293RealComparisonSequentialA1AgainstItself",
+    "capability": "Build293 real sequential comparison with chosen Thinking and release between same-model answers",
+    "activation": "LLMINI_BUILD293_COMPARISON_LIVE=1; LLMINI_BUILD293_MODEL=<internal copy>; LLMINI_BUILD293_LIVE_OUTPUT=<owned directory>",
+    "source": "LLMiniTests/ModelMatrixCouncilWorkflowTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293DocumentsLexicalSetupAndSourcesNativeSpecimens",
+    "capability": "Build293 built-in Documents setup and source buttons",
+    "activation": "LLMINI_BUILD293_DOCUMENTS_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ModelMatrixCouncilWorkflowTests/testBuild293RealDocumentsLexicalFiveFormats",
+    "capability": "Build293 real Documents answer across five formats with no encoder",
+    "activation": "LLMINI_BUILD293_DOCUMENTS_LIVE=1; LLMINI_BUILD293_MODEL=<internal copy>; LLMINI_BUILD293_LIVE_OUTPUT=<owned directory>",
+    "source": "LLMiniTests/ModelMatrixCouncilWorkflowTests.swift"
+  },
+  {
+    "test": "WorkspaceSkillRuntimeTests/testBuild293ExactOwnerSkillCopiesLoadUnchanged",
+    "capability": "Build293 exact retained owner skill documents and full runtime delivery",
+    "activation": "LLMINI_BUILD293_SKILL_COPIES=<retained copies>; LLMINI_BUILD293_SKILL_OUTPUT=<private report>",
+    "source": "LLMiniTests/WorkspaceSkillRuntimeTests.swift"
+  },
+  {
+    "test": "Build276StoreMigrationTests/testBuild293PopulatedPreviousScheduleSchemaPreservesEveryStoredValueAndInventsNoGrant",
+    "capability": "Populated prior schedule schema migrates without new authority",
+    "activation": "LLMINI_BUILD293_PRE_SCHEDULE_STORE=<isolated pre-T schedule store>",
+    "source": "LLMiniTests/Build276StoreMigrationTests.swift"
+  },
+  {
+    "test": "Build293ScheduledRelaunchAcceptanceTests/testBuild293ScheduledGrantPhaseOnePersistsWithoutOrdinaryAccess",
+    "capability": "Saving a task-only Computer grant in an isolated host",
+    "activation": "LLMINI_BUILD293_SCHEDULE_PHASE=1; owned root/model/fixture",
+    "source": "LLMiniTests/ComputerAppRestartAcceptanceTests.swift"
+  },
+  {
+    "test": "Build293ScheduledRelaunchAcceptanceTests/testBuild293ScheduledGrantPhaseTwoRunsChatAndComputerAfterRelaunch",
+    "capability": "Real-model scheduled Chat and native Computer after isolated relaunch",
+    "activation": "LLMINI_BUILD293_SCHEDULE_PHASE=2; same owned store/model/fixture",
+    "source": "LLMiniTests/ComputerAppRestartAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293ScheduledModesAndTaskGrantNativeSpecimens",
+    "capability": "Scheduled Chat Agent Computer controls and explicit task grant",
+    "activation": "LLMINI_BUILD293_SCHEDULE_SCREENS=1; owned fixture",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "Build293ScheduledRelaunchAcceptanceTests/testBuild293RealScheduledChatUsesTheQueueAndFrozenAdmissionClock",
+    "capability": "Real-model scheduled Chat queue and frozen local date",
+    "activation": "LLMINI_BUILD293_SCHEDULE_CHAT_LIVE=1; isolated internal A1 model",
+    "source": "LLMiniTests/ComputerAppRestartAcceptanceTests.swift"
+  },
+  {
+    "test": "ScheduledComputerIdentityTests/testBuild293InstalledAppIdentityValidationLatency",
+    "capability": "Read-only installed-app strict versus live signature latency without AX permissions",
+    "activation": "LLMINI_BUILD293_IDENTITY_BENCHMARK=<private output>; LLMINI_BUILD293_IDENTITY_FIXTURE=<owned running signed fixture>",
+    "source": "LLMiniTests/ScheduledTaskTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293ChatComposerThinkingIsVisibleAndOnlyExplicitClicksChangeSettings",
+    "capability": "Build293 Chat Thinking composer presentation and explicit persistence",
+    "activation": "LLMINI_TEST_HOST=1 LLMINI_BUILD293_CHAT_THINKING=1 LLMINI_WORKSPACE_POLISH_OUTPUT=<owned path>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293EditableSamplingInputsCommitAndRejectNativeDrafts",
+    "capability": "Build293 editable sampling controls persist valid input and reject invalid drafts",
+    "activation": "LLMINI_TEST_HOST=1 LLMINI_BUILD292_SCREENS=sampling LLMINI_WORKSPACE_POLISH_OUTPUT=<owned path>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ContextInspectionTests/testBuild293RuntimeDetailsEqualMetricsNativeSpecimens",
+    "capability": "Runtime details equal metric chips and bounded native panel in both themes",
+    "activation": "LLMINI_BUILD293_OSS_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<isolated destination>",
+    "source": "LLMiniTests/ContextInspectionTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293LiveHarmonyAgentTranscript",
+    "capability": "Build293 scripted real-tokenizer SDK harmony stream through native Agent transcript",
+    "activation": "LLMINI_TEST_HOST=1 LLMINI_BUILD293_OSS_SCREENS=1 LLMINI_WORKSPACE_POLISH_OUTPUT=<owned path>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293IntroductionReplayImmediatelyAndSettingsPreservesPage",
+    "capability": "Native repeated explicit introduction replay and Settings page preservation",
+    "activation": "LLMINI_BUILD293_OSS_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293IntroductionFixedPanelInNarrowAndWideWindows",
+    "capability": "Native EN/RU introduction panel at 700 and 1100 points in both themes",
+    "activation": "LLMINI_BUILD293_OSS_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293IntroductionMemoryHasFixtureIllustration",
+    "capability": "Introduction memory page displays a noninteractive shared UI fixture illustration",
+    "activation": "LLMINI_BUILD293_OSS_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "ToolResultLayoutTests/testBuild293PlanInTheFeedPreservesReaderSelectedPosition",
+    "capability": "The plan in the feed preserves the reader-selected transcript position",
+    "activation": "Debug native fixture; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory> records geometry",
+    "source": "LLMiniTests/ToolResultLayoutTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293ComposerTrailingControlsMeetInteriorEdgeInEveryMode",
+    "capability": "Native six-mode composer trailing geometry with short and long model names",
+    "activation": "LLMINI_TEST_HOST=1 LLMINI_BUILD293_COMPOSER_EDGE=1 LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293ComparisonSideStopAndRuntimeMetricsNativeSpecimens",
+    "capability": "Native per-answer Compare Stop controls and side-labelled measured context and speed",
+    "activation": "LLMINI_BUILD293_E4_SCREENS=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293CouncilRolesAreDiscoverableInEmptyStateAndComposer",
+    "capability": "Native Council role pickers in the empty state and composer with exact popup content hosted offscreen",
+    "activation": "LLMINI_BUILD293_E3_SCREENS=1; LLMINI_NATIVE_OFFSCREEN=1; LLMINI_WORKSPACE_POLISH_OUTPUT=<owned specimen directory>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "WorkspacePolishUIAcceptanceTests/testBuild293AgentAndComputerComposerThinkingLevelsAndExplicitLowSelection",
+    "capability": "Visible Agent and Computer Thinking levels with native explicit Low and Off selection",
+    "activation": "LLMINI_TEST_HOST=1 LLMINI_BUILD293_CHAT_THINKING=1 LLMINI_WORKSPACE_POLISH_OUTPUT=<owned path>",
+    "source": "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift"
+  },
+  {
+    "test": "HarmonyToolProtocolTests/testActualRawTokenProducerKeepsCallEOSAndNeverGeneratesAnInventedResult",
+    "capability": "Harmony protocol with private real tokenizer and embedded template metadata",
+    "activation": "Install the opt-in .local/verification/build293/harmony-fixture metadata (mlx/tokenizer.json and gguf-template.jinja); no model inference",
+    "source": "LLMiniTests/GemmaToolProtocolTests.swift"
+  },
+  {
+    "test": "HarmonyToolProtocolTests/testGGUFReaderAndRealEmbeddedTemplateUseSameCallsAndReasoningHistory",
+    "capability": "Harmony protocol with private real tokenizer and embedded template metadata",
+    "activation": "Install the opt-in .local/verification/build293/harmony-fixture metadata (mlx/tokenizer.json and gguf-template.jinja); no model inference",
+    "source": "LLMiniTests/GemmaToolProtocolTests.swift"
+  },
+  {
+    "test": "HarmonyToolProtocolTests/testPlanningReminderUsesUserRoleInRealHarmonyPromptsAndPreservesHistory",
+    "capability": "Harmony protocol with private real tokenizer and embedded template metadata",
+    "activation": "Install the opt-in .local/verification/build293/harmony-fixture metadata (mlx/tokenizer.json and gguf-template.jinja); no model inference",
+    "source": "LLMiniTests/GemmaToolProtocolTests.swift"
+  },
+  {
+    "test": "HarmonyToolProtocolTests/testRealNativeTemplateKeepsOnlyToolContinuationThinkingAndDropsItAfterFinal",
+    "capability": "Harmony protocol with private real tokenizer and embedded template metadata",
+    "activation": "Install the opt-in .local/verification/build293/harmony-fixture metadata (mlx/tokenizer.json and gguf-template.jinja); no model inference",
+    "source": "LLMiniTests/GemmaToolProtocolTests.swift"
+  },
+  {
+    "test": "HarmonyToolProtocolTests/testRealTokenizerAndTemplateDeclareProtocolWithoutAnyNameRule",
+    "capability": "Harmony protocol with private real tokenizer and embedded template metadata",
+    "activation": "Install the opt-in .local/verification/build293/harmony-fixture metadata (mlx/tokenizer.json and gguf-template.jinja); no model inference",
+    "source": "LLMiniTests/GemmaToolProtocolTests.swift"
+  },
+  {
+    "test": "RuntimeCoordinatorTests/testQ2ScriptedModesReleaseAcrossRepeatedSessions",
+    "capability": "Repeated Chat, Agent, Compare, Council and Documents allocator snapshots",
+    "activation": "LLMINI_Q2_RESOURCE_SESSION=1; LLMINI_Q2_RESOURCE_OUTPUT=<owned evidence directory>; external leaks/heap probe acknowledges each phase",
+    "source": "LLMiniTests/RuntimeCoordinatorTests.swift"
+  },
+  {
+    "test": "PrivacyTests/testHostedStandardPreferencesUseDevelopmentDomainWithPersistenceBlocked",
+    "capability": "Debug host development preferences with persistent writes blocked",
+    "activation": "LLMINI_TEST_PREF_ISOLATION=1; use the development host and an owned filesystem sandbox profile",
+    "source": "LLMiniTests/PrivacyTests.swift"
+  },
+  {
+    "test": "OptimizedAuditTests/testOptimizedHostUsesDevelopmentStorageAndPreferences",
+    "capability": "Optimized host development namespace and blocked persistent preference writes",
+    "activation": "OptimizedTests configuration; LLMINI_TEST_PREF_ISOLATION=1; use an owned filesystem sandbox profile",
+    "source": "LLMiniReleaseTests/OptimizedAuditTests.swift"
+  },
+  {
+    "test": "RealTokenizerParityTests/testInstalledTokenizerStreamingParity",
+    "capability": "Metadata-only installed tokenizer incremental/full UTF-8 byte parity; no model weights",
+    "activation": "TEST_RUNNER_LLMINI_TOKENIZER_PARITY=1; optional TEST_RUNNER_LLMINI_TOKENIZER_PARITY_ROOTS=<newline-separated roots>; optional TEST_RUNNER_LLMINI_TOKENIZER_PARITY_OUTPUT=<owned JSON evidence path>",
+    "source": "LLMiniTests/Build290EngineTests.swift"
+  },
+  {
+    "test": "PhysicalStoreUpgradeTests/testOldStoreCopyMigratesWithoutLosingHistory",
+    "capability": "Upgrade a physical old SwiftData store copy without history loss",
+    "activation": "TEST_RUNNER_LLMINI_PHYSICAL_STORE_UPGRADE=1; TEST_RUNNER_LLMINI_UPGRADE_SOURCE_STORE=<archived Chats.store>; TEST_RUNNER_LLMINI_UPGRADE_EVIDENCE=<new private JSON path>; isolated LLMINI_TEST_HOST=1; only disposable copies are opened",
+    "source": "LLMiniTests/PhysicalStoreUpgradeTests.swift"
+  },
+  {
+    "test": "MCPAppRegistryTests/testBlenderPresetInitializesViaInstalledUV",
+    "capability": "Real Blender MCP launch through the installed uv without an add-on connection",
+    "activation": "TEST_RUNNER_LLMINI_BLENDER_MCP_UV=<installed uv absolute path>; cached managed Python 3.11 and mcp-for-blender 2.3.1 required; offline, no Blender GUI",
+    "source": "LLMiniTests/MCPAppRegistryTests.swift"
+  },
+  {
+    "test": "WorkspaceSkillRuntimeTests/testP20BRealSmallLargeTokenizerPromptsAndOwnerCopy",
+    "capability": "Measure bounded skill indexes and paged owner-copy reconstruction with real small and large model tokenizers",
+    "activation": "TEST_RUNNER_LLMINI_P20B_MODELS=<read-only model package parent>; TEST_RUNNER_LLMINI_P20B_OWNER=<read-only workflow document>; TEST_RUNNER_LLMINI_P20B_OUTPUT=<owned JSON evidence path>; tokenizer/config/template metadata only, no model weights or inference",
+    "source": "LLMiniTests/WorkspaceSkillRuntimeTests.swift"
+  },
+  {
+    "test": "AppUpdateTests/testRealHelperRelaunchesNewAndRestoredAppsWithIndependentResponsibility",
+    "capability": "Real updater helper relaunches incoming and restored fixture apps with independent process responsibility",
+    "activation": "Debug test host with TEST_RUNNER_LLMINI_PROCESS_LIFECYCLE_OPT_IN=1; LLMINI_TEST_HOST=1; TEST_RUNNER_LLMINI_TEST_FS_SANDBOX_PROFILE=<owned isolated sandbox profile>; disposable app bundles and private HOME only",
+    "source": "LLMiniTests/AppUpdateTests.swift"
+  }
+]

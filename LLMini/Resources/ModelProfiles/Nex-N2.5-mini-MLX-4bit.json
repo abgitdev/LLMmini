@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "Nex-N2.5-mini-MLX-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "b09ec0939a1873574a489602b87847998e6e005cc65a158ccf01baa16daa95f6",
+      "modelType": "qwen3_5_moe"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/nex-agi/Nex-N2.5-mini/blob/main/README.md",
+      "lines": [
+        {
+          "number": 250,
+          "text": "- `temperature`: 0.7"
+        },
+        {
+          "number": 251,
+          "text": "- `top_p`: 0.95"
+        },
+        {
+          "number": 252,
+          "text": "- `top_k`: 40"
+        },
+        {
+          "number": 261,
+          "text": "| `\"medium\"` (default) | Adaptive thinking | Let the model decide whether and how much to think before responding. |"
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "temperature": 0.7,
+    "topP": 0.95,
+    "topK": 40
+  },
+  "generalSampling": {
+    "temperature": 0.7,
+    "topP": 0.95,
+    "topK": 40
+  },
+  "agentReasoningLevel": "medium"
+}

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>$(LLMINI_DISPLAY_NAME)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LLMiniUpdateRepositoryOwner</key>
+	<string>abgitdev</string>
+	<key>LLMiniUpdateRepositoryName</key>
+	<string>LLMmini</string>
+	<key>LLMiniUpdatePublicKey</key>
+	<string>$(LLMINI_UPDATE_PUBLIC_KEY)</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>LLMmini listens only while the microphone button in the message field is on, and turns your speech into text on this Mac.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>LLMmini turns your speech into text on this Mac when you use the microphone button in the message field.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>LLMmini uses the project folders you choose on your Desktop to read files and perform the work you approve.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>LLMmini uses the project folders you choose in Documents to read files and perform the work you approve.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>LLMmini uses the project folders you choose in Downloads to read files and perform the work you approve.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>LLMmini accesses project folders you choose on network volumes to read files and perform work you approve.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>LLMmini accesses project folders you choose on removable volumes to read files and perform work you approve.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>LLMmini accesses project folders you choose in cloud storage to read files and perform work you approve.</string>
+</dict>
+</plist>

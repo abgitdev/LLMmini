@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "Ternary-Bonsai-2-27B-mlx-2bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "238de7c512cc56a733421e3fd011d88f8260739e3d00e32c5d65b7943cc9f837",
+      "modelType": "prism_hadamard_qwen35"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-mlx-2bit/blob/main/README.md",
+      "localCard": "README.md",
+      "lines": [
+        {
+          "number": 111,
+          "text": "> - Thinking Mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`"
+        },
+        {
+          "number": 118,
+          "text": "The model uses `xhigh` reasoning effort by default; use `medium` for shorter responses and a balance of speed and accuracy. `low` reasoning effort is not supported and when selected the model will behave close to `xhigh`."
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "temperature": 1.0,
+    "topP": 0.95,
+    "topK": 20,
+    "minP": 0.0,
+    "presencePenalty": 0.0,
+    "repetitionPenalty": 1.0
+  },
+  "generalSampling": {
+    "temperature": 1.0,
+    "topP": 0.95,
+    "topK": 20,
+    "minP": 0.0,
+    "presencePenalty": 0.0,
+    "repetitionPenalty": 1.0
+  },
+  "agentReasoningLevel": "medium"
+}

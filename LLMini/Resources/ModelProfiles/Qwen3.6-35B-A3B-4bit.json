@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "Qwen3.6-35B-A3B-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "a822a9e48b0aafbe3144ec37d4fb067e178ed96615ce6e4420b3149893cc5767",
+      "modelType": "qwen3_5_moe"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/README.md",
+      "lines": [
+        {
+          "number": 663,
+          "text": "> - Thinking mode for general tasks: `temperature=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=1.5, repetition_penalty=1.0`"
+        },
+        {
+          "number": 664,
+          "text": "> - Thinking mode for precise coding tasks (e.g. WebDev): `temperature=0.6, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0`"
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "temperature": 0.6,
+    "minP": 0.0,
+    "presencePenalty": 0.0,
+    "repetitionPenalty": 1.0
+  },
+  "generalSampling": {
+    "minP": 0.0,
+    "presencePenalty": 1.5,
+    "repetitionPenalty": 1.0
+  }
+}

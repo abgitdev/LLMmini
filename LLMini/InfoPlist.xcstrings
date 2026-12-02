@@ -1,0 +1,952 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+  "NSFileProviderDomainUsageDescription": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accesses project folders you choose in cloud storage to read files and perform work you approve."
+        }
+      },
+      "de": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini greift auf die von dir gewählten Projektordner im Cloudspeicher zu, um Dateien zu lesen und von dir genehmigte Arbeiten auszuführen."
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede a las carpetas de proyecto que eliges en almacenamiento en la nube para leer archivos y realizar el trabajo que apruebes."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accède aux dossiers de projet que vous choisissez dans le stockage cloud pour lire les fichiers et effectuer le travail que vous autorisez."
+        }
+      },
+      "hi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini फ़ाइलें पढ़ने और आपकी अनुमति का काम करने के लिए क्लाउड स्टोरेज में चुने गए प्रोजेक्ट फ़ोल्डर ऐक्सेस करता है।"
+        }
+      },
+      "id": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini mengakses folder proyek yang Anda pilih di penyimpanan cloud untuk membaca file dan melakukan pekerjaan yang Anda izinkan."
+        }
+      },
+      "it": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede alle cartelle di progetto scelte nell’archiviazione cloud per leggere i file ed eseguire il lavoro autorizzato."
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMminiは、クラウドストレージで選択したプロジェクトフォルダにアクセスし、ファイルの読み取りと承認された作業を行います。"
+        }
+      },
+      "ko": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini는 클라우드 저장 공간에서 선택한 프로젝트 폴더에 접근하여 파일을 읽고 승인한 작업을 수행합니다."
+        }
+      },
+      "nl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini opent de projectmappen die je kiest in cloudopslag om bestanden te lezen en goedgekeurd werk uit te voeren."
+        }
+      },
+      "pl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini uzyskuje dostęp do wybranych folderów projektów w pamięci w chmurze, aby czytać pliki i wykonywać zatwierdzoną pracę."
+        }
+      },
+      "pt-BR": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "O LLMmini acessa as pastas de projeto escolhidas em armazenamento na nuvem para ler arquivos e realizar o trabalho aprovado."
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini получает доступ к выбранным папкам проектов в облачном хранилище, чтобы читать файлы и выполнять разрешённую работу."
+        }
+      },
+      "uk": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini отримує доступ до вибраних папок проєктів у хмарному сховищі, щоб читати файли й виконувати дозволену роботу."
+        }
+      },
+      "vi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini truy cập các thư mục dự án bạn chọn trong bộ nhớ đám mây để đọc tệp và thực hiện công việc được bạn cho phép."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 访问你在云存储中选择的项目文件夹，以读取文件并执行你批准的工作。"
+        }
+      },
+      "zh-Hant": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 存取你在雲端儲存空間中選擇的專案資料夾，以讀取檔案並執行你批准的工作。"
+        }
+      },
+      "th": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini เข้าถึงโฟลเดอร์โปรเจกต์ที่คุณเลือกในที่เก็บข้อมูลคลาวด์เพื่ออ่านไฟล์และทำงานที่คุณอนุมัติ"
+        }
+      },
+      "tr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini, dosyaları okumak ve onayladığınız işi yapmak için bulut depolama içinde seçtiğiniz proje klasörlerine erişir."
+        }
+      }
+    }
+  },
+  "NSRemovableVolumesUsageDescription": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accesses project folders you choose in removable volumes to read files and perform work you approve."
+        }
+      },
+      "de": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini greift auf die von dir gewählten Projektordner auf Wechselmedien zu, um Dateien zu lesen und von dir genehmigte Arbeiten auszuführen."
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede a las carpetas de proyecto que eliges en volúmenes extraíbles para leer archivos y realizar el trabajo que apruebes."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accède aux dossiers de projet que vous choisissez sur les volumes amovibles pour lire les fichiers et effectuer le travail que vous autorisez."
+        }
+      },
+      "hi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini फ़ाइलें पढ़ने और आपकी अनुमति का काम करने के लिए हटाने योग्य वॉल्यूम में चुने गए प्रोजेक्ट फ़ोल्डर ऐक्सेस करता है।"
+        }
+      },
+      "id": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini mengakses folder proyek yang Anda pilih di volume lepas-pasang untuk membaca file dan melakukan pekerjaan yang Anda izinkan."
+        }
+      },
+      "it": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede alle cartelle di progetto scelte nei volumi rimovibili per leggere i file ed eseguire il lavoro autorizzato."
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMminiは、リムーバブルボリュームで選択したプロジェクトフォルダにアクセスし、ファイルの読み取りと承認された作業を行います。"
+        }
+      },
+      "ko": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini는 이동식 볼륨에서 선택한 프로젝트 폴더에 접근하여 파일을 읽고 승인한 작업을 수행합니다."
+        }
+      },
+      "nl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini opent de projectmappen die je kiest in verwisselbare volumes om bestanden te lezen en goedgekeurd werk uit te voeren."
+        }
+      },
+      "pl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini uzyskuje dostęp do wybranych folderów projektów na woluminach wymiennych, aby czytać pliki i wykonywać zatwierdzoną pracę."
+        }
+      },
+      "pt-BR": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "O LLMmini acessa as pastas de projeto escolhidas em volumes removíveis para ler arquivos e realizar o trabalho aprovado."
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini получает доступ к выбранным папкам проектов на съёмных томах, чтобы читать файлы и выполнять разрешённую работу."
+        }
+      },
+      "uk": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini отримує доступ до вибраних папок проєктів на знімних томах, щоб читати файли й виконувати дозволену роботу."
+        }
+      },
+      "vi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini truy cập các thư mục dự án bạn chọn trong ổ đĩa di động để đọc tệp và thực hiện công việc được bạn cho phép."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 访问你在可移除宗卷中选择的项目文件夹，以读取文件并执行你批准的工作。"
+        }
+      },
+      "zh-Hant": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 存取你在可移除卷宗中選擇的專案資料夾，以讀取檔案並執行你批准的工作。"
+        }
+      },
+      "th": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini เข้าถึงโฟลเดอร์โปรเจกต์ที่คุณเลือกในโวลุ่มแบบถอดได้เพื่ออ่านไฟล์และทำงานที่คุณอนุมัติ"
+        }
+      },
+      "tr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini, dosyaları okumak ve onayladığınız işi yapmak için çıkarılabilir birimler içinde seçtiğiniz proje klasörlerine erişir."
+        }
+      }
+    }
+  },
+  "NSNetworkVolumesUsageDescription": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accesses project folders you choose in network volumes to read files and perform work you approve."
+        }
+      },
+      "de": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini greift auf die von dir gewählten Projektordner auf Netzwerkvolumes zu, um Dateien zu lesen und von dir genehmigte Arbeiten auszuführen."
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede a las carpetas de proyecto que eliges en volúmenes de red para leer archivos y realizar el trabajo que apruebes."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accède aux dossiers de projet que vous choisissez sur les volumes réseau pour lire les fichiers et effectuer le travail que vous autorisez."
+        }
+      },
+      "hi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini फ़ाइलें पढ़ने और आपकी अनुमति का काम करने के लिए नेटवर्क वॉल्यूम में चुने गए प्रोजेक्ट फ़ोल्डर ऐक्सेस करता है।"
+        }
+      },
+      "id": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini mengakses folder proyek yang Anda pilih di volume jaringan untuk membaca file dan melakukan pekerjaan yang Anda izinkan."
+        }
+      },
+      "it": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede alle cartelle di progetto scelte nei volumi di rete per leggere i file ed eseguire il lavoro autorizzato."
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMminiは、ネットワークボリュームで選択したプロジェクトフォルダにアクセスし、ファイルの読み取りと承認された作業を行います。"
+        }
+      },
+      "ko": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini는 네트워크 볼륨에서 선택한 프로젝트 폴더에 접근하여 파일을 읽고 승인한 작업을 수행합니다."
+        }
+      },
+      "nl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini opent de projectmappen die je kiest in netwerkvolumes om bestanden te lezen en goedgekeurd werk uit te voeren."
+        }
+      },
+      "pl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini uzyskuje dostęp do wybranych folderów projektów na woluminach sieciowych, aby czytać pliki i wykonywać zatwierdzoną pracę."
+        }
+      },
+      "pt-BR": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "O LLMmini acessa as pastas de projeto escolhidas em volumes de rede para ler arquivos e realizar o trabalho aprovado."
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini получает доступ к выбранным папкам проектов на сетевых томах, чтобы читать файлы и выполнять разрешённую работу."
+        }
+      },
+      "uk": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini отримує доступ до вибраних папок проєктів на мережевих томах, щоб читати файли й виконувати дозволену роботу."
+        }
+      },
+      "vi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini truy cập các thư mục dự án bạn chọn trong ổ đĩa mạng để đọc tệp và thực hiện công việc được bạn cho phép."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 访问你在网络宗卷中选择的项目文件夹，以读取文件并执行你批准的工作。"
+        }
+      },
+      "zh-Hant": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 存取你在網路卷宗中選擇的專案資料夾，以讀取檔案並執行你批准的工作。"
+        }
+      },
+      "th": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini เข้าถึงโฟลเดอร์โปรเจกต์ที่คุณเลือกในโวลุ่มเครือข่ายเพื่ออ่านไฟล์และทำงานที่คุณอนุมัติ"
+        }
+      },
+      "tr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini, dosyaları okumak ve onayladığınız işi yapmak için ağ birimleri içinde seçtiğiniz proje klasörlerine erişir."
+        }
+      }
+    }
+  },
+  "NSDownloadsFolderUsageDescription": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accesses the project folders you choose in Downloads to read files and perform work you approve."
+        }
+      },
+      "de": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini greift auf die von dir gewählten Projektordner im Ordner „Downloads“ zu, um Dateien zu lesen und von dir genehmigte Arbeiten auszuführen."
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede a las carpetas de proyecto que eliges en Descargas para leer archivos y realizar el trabajo que apruebes."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accède aux dossiers de projet que vous choisissez dans le dossier Téléchargements pour lire les fichiers et effectuer le travail que vous autorisez."
+        }
+      },
+      "hi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini डाउनलोड में आपके चुने प्रोजेक्ट फ़ोल्डरों में फ़ाइलें पढ़ता है और आपकी अनुमति से काम करता है।"
+        }
+      },
+      "id": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini mengakses folder proyek pilihan Anda di Unduhan untuk membaca file dan melakukan pekerjaan yang Anda izinkan."
+        }
+      },
+      "it": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede alle cartelle di progetto scelte nella cartella Download per leggere i file ed eseguire il lavoro autorizzato."
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMminiはダウンロードで選択したプロジェクトフォルダにアクセスし、ファイルの読み取りと承認された作業を行います。"
+        }
+      },
+      "ko": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini는 다운로드에서 선택한 프로젝트 폴더에 접근하여 파일을 읽고 승인한 작업을 수행합니다."
+        }
+      },
+      "nl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini opent de gekozen projectmappen in Downloads om bestanden te lezen en goedgekeurd werk uit te voeren."
+        }
+      },
+      "pl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini uzyskuje dostęp do wybranych folderów projektów w folderze Pobrane, aby czytać pliki i wykonywać zatwierdzoną pracę."
+        }
+      },
+      "pt-BR": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "O LLMmini acessa as pastas de projeto escolhidas na pasta Downloads para ler arquivos e realizar o trabalho aprovado."
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini получает доступ к выбранным папкам проектов в Загрузках, чтобы читать файлы и выполнять разрешённую работу."
+        }
+      },
+      "uk": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini отримує доступ до вибраних папок проєктів у Завантаженнях, щоб читати файли й виконувати дозволену роботу."
+        }
+      },
+      "vi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini truy cập thư mục dự án bạn chọn trong Tải về để đọc tệp và thực hiện công việc bạn cho phép."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 访问你在“下载”文件夹中选择的项目文件夹，以读取文件并执行你批准的工作。"
+        }
+      },
+      "zh-Hant": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 存取你在「下載項目」中選擇的專案資料夾，以讀取檔案並執行你批准的工作。"
+        }
+      },
+      "th": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini เข้าถึงโฟลเดอร์โปรเจกต์ที่คุณเลือกใน ดาวน์โหลด เพื่ออ่านไฟล์และทำงานที่คุณอนุมัติ"
+        }
+      },
+      "tr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini, dosyaları okumak ve onayladığınız işleri yapmak için İndirilenler içinde seçtiğiniz proje klasörlerine erişir."
+        }
+      }
+    }
+  },
+  "NSDocumentsFolderUsageDescription": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accesses the project folders you choose in Documents to read files and perform work you approve."
+        }
+      },
+      "de": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini greift auf die von dir gewählten Projektordner im Ordner „Dokumente“ zu, um Dateien zu lesen und von dir genehmigte Arbeiten auszuführen."
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede a las carpetas de proyecto que eliges en Documentos para leer archivos y realizar el trabajo que apruebes."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accède aux dossiers de projet que vous choisissez dans le dossier Documents pour lire les fichiers et effectuer le travail que vous autorisez."
+        }
+      },
+      "hi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini दस्तावेज़ में आपके चुने प्रोजेक्ट फ़ोल्डरों में फ़ाइलें पढ़ता है और आपकी अनुमति से काम करता है।"
+        }
+      },
+      "id": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini mengakses folder proyek pilihan Anda di Dokumen untuk membaca file dan melakukan pekerjaan yang Anda izinkan."
+        }
+      },
+      "it": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede alle cartelle di progetto scelte nella cartella Documenti per leggere i file ed eseguire il lavoro autorizzato."
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMminiは書類で選択したプロジェクトフォルダにアクセスし、ファイルの読み取りと承認された作業を行います。"
+        }
+      },
+      "ko": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini는 문서에서 선택한 프로젝트 폴더에 접근하여 파일을 읽고 승인한 작업을 수행합니다."
+        }
+      },
+      "nl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini opent de gekozen projectmappen in Documenten om bestanden te lezen en goedgekeurd werk uit te voeren."
+        }
+      },
+      "pl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini uzyskuje dostęp do wybranych folderów projektów w folderze Dokumenty, aby czytać pliki i wykonywać zatwierdzoną pracę."
+        }
+      },
+      "pt-BR": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "O LLMmini acessa as pastas de projeto escolhidas na pasta Documentos para ler arquivos e realizar o trabalho aprovado."
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini получает доступ к выбранным папкам проектов в Документах, чтобы читать файлы и выполнять разрешённую работу."
+        }
+      },
+      "uk": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini отримує доступ до вибраних папок проєктів у Документах, щоб читати файли й виконувати дозволену роботу."
+        }
+      },
+      "vi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini truy cập thư mục dự án bạn chọn trong Tài liệu để đọc tệp và thực hiện công việc bạn cho phép."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 访问你在“文稿”文件夹中选择的项目文件夹，以读取文件并执行你批准的工作。"
+        }
+      },
+      "zh-Hant": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 存取你在「文件」中選擇的專案資料夾，以讀取檔案並執行你批准的工作。"
+        }
+      },
+      "th": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini เข้าถึงโฟลเดอร์โปรเจกต์ที่คุณเลือกใน เอกสาร เพื่ออ่านไฟล์และทำงานที่คุณอนุมัติ"
+        }
+      },
+      "tr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini, dosyaları okumak ve onayladığınız işleri yapmak için Belgeler içinde seçtiğiniz proje klasörlerine erişir."
+        }
+      }
+    }
+  },
+  "NSDesktopFolderUsageDescription": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accesses the project folders you choose in Desktop to read files and perform work you approve."
+        }
+      },
+      "de": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini greift auf die von dir gewählten Projektordner auf dem Schreibtisch zu, um Dateien zu lesen und von dir genehmigte Arbeiten auszuführen."
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede a las carpetas de proyecto que eliges en el Escritorio para leer archivos y realizar el trabajo que apruebes."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accède aux dossiers de projet que vous choisissez sur le Bureau pour lire les fichiers et effectuer le travail que vous autorisez."
+        }
+      },
+      "hi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini डेस्कटॉप में आपके चुने प्रोजेक्ट फ़ोल्डरों में फ़ाइलें पढ़ता है और आपकी अनुमति से काम करता है।"
+        }
+      },
+      "id": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini mengakses folder proyek pilihan Anda di Desktop untuk membaca file dan melakukan pekerjaan yang Anda izinkan."
+        }
+      },
+      "it": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini accede alle cartelle di progetto scelte sulla Scrivania per leggere i file ed eseguire il lavoro autorizzato."
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMminiはデスクトップで選択したプロジェクトフォルダにアクセスし、ファイルの読み取りと承認された作業を行います。"
+        }
+      },
+      "ko": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini는 데스크탑에서 선택한 프로젝트 폴더에 접근하여 파일을 읽고 승인한 작업을 수행합니다."
+        }
+      },
+      "nl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini opent de gekozen projectmappen in Bureaublad om bestanden te lezen en goedgekeurd werk uit te voeren."
+        }
+      },
+      "pl": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini uzyskuje dostęp do wybranych folderów projektów na Biurku, aby czytać pliki i wykonywać zatwierdzoną pracę."
+        }
+      },
+      "pt-BR": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "O LLMmini acessa as pastas de projeto escolhidas na Mesa para ler arquivos e realizar o trabalho aprovado."
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini получает доступ к выбранным папкам проектов на Рабочем столе, чтобы читать файлы и выполнять разрешённую работу."
+        }
+      },
+      "uk": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini отримує доступ до вибраних папок проєктів на Робочому столі, щоб читати файли й виконувати дозволену роботу."
+        }
+      },
+      "vi": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini truy cập thư mục dự án bạn chọn trong Màn hình nền để đọc tệp và thực hiện công việc bạn cho phép."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 访问你在桌面上选择的项目文件夹，以读取文件并执行你批准的工作。"
+        }
+      },
+      "zh-Hant": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini 存取你在桌面上選擇的專案資料夾，以讀取檔案並執行你批准的工作。"
+        }
+      },
+      "th": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini เข้าถึงโฟลเดอร์โปรเจกต์ที่คุณเลือกใน เดสก์ท็อป เพื่ออ่านไฟล์และทำงานที่คุณอนุมัติ"
+        }
+      },
+      "tr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "LLMmini, dosyaları okumak ve onayladığınız işleri yapmak için Masaüstü içinde seçtiğiniz proje klasörlerine erişir."
+        }
+      }
+    }
+  },
+    "CFBundleDisplayName" : {
+      "shouldTranslate" : false
+    },
+    "CFBundleName" : {
+      "shouldTranslate" : false
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Privacy - Microphone Usage Description",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini hört nur zu, solange die Mikrofontaste im Nachrichtenfeld aktiv ist, und wandelt deine Sprache auf diesem Mac in Text um."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini solo escucha mientras el botón del micrófono del campo de mensaje está activado y convierte tu voz en texto en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini n’écoute que lorsque le bouton du micro du champ de message est activé et transforme votre voix en texte sur ce Mac."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini केवल तभी सुनता है जब संदेश फ़ील्ड में माइक्रोफ़ोन बटन चालू हो, और इसी Mac पर आपकी आवाज़ को टेक्स्ट में बदलता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini hanya mendengarkan saat tombol mikrofon di kolom pesan aktif, dan mengubah ucapan Anda menjadi teks di Mac ini."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini ascolta solo mentre il pulsante del microfono nel campo del messaggio è attivo e trasforma la tua voce in testo su questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini はメッセージ欄のマイクボタンがオンのときだけ音声を聞き取り、この Mac 上で話した内容をテキストに変換します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini는 메시지 입력란의 마이크 버튼이 켜져 있는 동안에만 듣고, 이 Mac에서 음성을 텍스트로 변환합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini luistert alleen zolang de microfoonknop in het berichtveld aan staat en zet je spraak op deze Mac om in tekst."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini słucha tylko wtedy, gdy przycisk mikrofonu w polu wiadomości jest włączony, i zamienia Twoją mowę na tekst na tym Macu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O LLMmini só escuta enquanto o botão do microfone no campo de mensagem está ativado e transforma sua fala em texto neste Mac."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini слушает, только пока включена кнопка микрофона в поле ввода, и превращает вашу речь в текст на этом Mac."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini จะฟังเฉพาะเมื่อปุ่มไมโครโฟนในช่องข้อความเปิดอยู่ และแปลงเสียงพูดของคุณเป็นข้อความบน Mac เครื่องนี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini yalnızca mesaj alanındaki mikrofon düğmesi açıkken dinler ve konuşmanızı bu Mac’te metne dönüştürür."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini слухає, лише поки ввімкнена кнопка мікрофона в полі повідомлення, і перетворює ваше мовлення на текст на цьому Mac."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini chỉ nghe khi nút micrô trong ô tin nhắn đang bật và chuyển giọng nói của bạn thành văn bản trên máy Mac này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini 仅在消息栏中的麦克风按钮打开时收听，并在这台 Mac 上将你的语音转换为文字。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini 只在訊息欄中的麥克風按鈕開啟時收聽，並在這台 Mac 上將你的語音轉換為文字。"
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "comment" : "Privacy - Speech Recognition Usage Description",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini wandelt deine Sprache auf diesem Mac in Text um, wenn du die Mikrofontaste im Nachrichtenfeld verwendest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini convierte tu voz en texto en este Mac cuando usas el botón del micrófono del campo de mensaje."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini transforme votre voix en texte sur ce Mac lorsque vous utilisez le bouton du micro du champ de message."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब आप संदेश फ़ील्ड में माइक्रोफ़ोन बटन का उपयोग करते हैं, तब LLMmini इसी Mac पर आपकी आवाज़ को टेक्स्ट में बदलता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini mengubah ucapan Anda menjadi teks di Mac ini saat Anda menggunakan tombol mikrofon di kolom pesan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini trasforma la tua voce in testo su questo Mac quando usi il pulsante del microfono nel campo del messaggio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メッセージ欄のマイクボタンを使うと、LLMmini はこの Mac 上で話した内容をテキストに変換します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메시지 입력란의 마이크 버튼을 사용하면 LLMmini가 이 Mac에서 음성을 텍스트로 변환합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini zet je spraak op deze Mac om in tekst wanneer je de microfoonknop in het berichtveld gebruikt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini zamienia Twoją mowę na tekst na tym Macu, gdy używasz przycisku mikrofonu w polu wiadomości."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O LLMmini transforma sua fala em texto neste Mac quando você usa o botão do microfone no campo de mensagem."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini превращает вашу речь в текст на этом Mac, когда вы пользуетесь кнопкой микрофона в поле ввода."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini จะแปลงเสียงพูดของคุณเป็นข้อความบน Mac เครื่องนี้เมื่อคุณใช้ปุ่มไมโครโฟนในช่องข้อความ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesaj alanındaki mikrofon düğmesini kullandığınızda LLMmini konuşmanızı bu Mac’te metne dönüştürür."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini перетворює ваше мовлення на текст на цьому Mac, коли ви користуєтеся кнопкою мікрофона в полі повідомлення."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLMmini chuyển giọng nói của bạn thành văn bản trên máy Mac này khi bạn dùng nút micrô trong ô tin nhắn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当你使用消息栏中的麦克风按钮时，LLMmini 会在这台 Mac 上将你的语音转换为文字。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當你使用訊息欄中的麥克風按鈕時，LLMmini 會在這台 Mac 上將你的語音轉換為文字。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -1,0 +1,1 @@
+This SwiftPM repo has a failing Slug test. Run swift test to reproduce it. Fix only Sources/Slug/Slug.swift so makeSlug lowercases its input and collapses each run of whitespace to a single hyphen, with no leading or trailing hyphens from whitespace. Do not change the manifest or the supplied tests. Run swift build and swift test again. Use no dependencies.

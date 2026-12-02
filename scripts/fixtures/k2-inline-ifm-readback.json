@@ -1,0 +1,5 @@
+{
+  "finishReason": "stop",
+  "raw": "<think>The expected first line is \"sample\".</ifm|think>\nRead back both files.<ifm|tool_calls>\n<ifm|tool_call>read_file\n<ifm|arg_key>path</ifm|arg_key>\n<ifm|arg_value>created.txt</ifm|arg_value>\n</ifm|tool_call>\n<ifm|tool_call>read_file\n<ifm|arg_key>path</ifm|arg_key>\n<ifm|arg_value>edit.txt</ifm|arg_value>\n</ifm|tool_call>\n</ifm|tool_calls>",
+  "sha256": "d9bcf2728b26e1271ca00b5c7b500985541ec3629ec9c22520eb0c9a79fb388e"
+}

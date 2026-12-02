@@ -1,0 +1,856 @@
+{
+  "changes": [
+    "P7-C: owner-selected fast batched verification behind the existing default-off toggle; remove the slow single-token verifier and its Debug switch. Preserve loaded-head admission/readiness, transactional recurrent/conv/KV rollback, target-only sampling and cancellation. Batch-shape rounding differences from ordinary decoding are accepted and disclosed in localized Settings help.",
+    "ChatSession.clear, synchronize and saveCache inherit caller executor via nonisolated(nonsending); no Sendable assertion added.",
+    "Build286: negative dtype-preserving quantized attention masks with grouped-query head broadcasting and distinct value dimensions.",
+    "Build286: explicit model capability for automatic KV compression; evaluated layer-at-a-time conversion preserving unsupported/recurrent/rotating caches.",
+    "Build286: an evaluated, non-speculative TokenIterator cache mutation boundary for the app-owned memory recovery controller.",
+    "Build290: tied/quantized LM head filtering, Qwen norm-layout detection, nested EOS metadata, actual shard selection, Unicode detokenization, literal tool markers, prefill cancellation, GDN fallback, Qwen3VL warm state and inference mode.",
+    "Build290: rotating cache live-row/wrap/trim correctness with old metadata decoding; retained requiresCapacityGrowth, cache copy, evaluated recovery, automatic quantization eligibility, grouped quantized masks, executor inheritance and PromptLookupDecoding.",
+    "Build290 review1 D4: validate canonical flattened disk keys, every cache class layout and recursively nested metadata before any asserting setter; reject malformed/unsafe archives for cold prefill while decoding valid legacy rotating formats.",
+    "Build293: use the retained local mlx-swift 0.32.3 source with an atomic native scheduler task counter; see Packages/mlx-swift/LLMINI_PROVENANCE.json.",
+    "Run vendored macOS CI tests through xcodebuild test-without-building so Xcode owns the XCTest host lifecycle.",
+    "Add macOS Release-only source/build/package prefix maps for package compiler diagnostics; Debug and tests are unchanged.",
+    "P7: opt-in Qwen hybrid one-token MTP head loading and execution for dense Qwen3.5/3.8; deterministic trained-head proposals use the retained transactional verifier with exact recurrent/conv/KV checkpoint replay, cancellation joins and target-only sampling. Architecture cross-checked with upstream f5b0677f6b52b81d068871611cfcb82d1e7a0005 Libraries/MLXLLM/Models/Qwen35MTP.swift; attention adapted from retained Qwen35.swift. App activation remains disabled pending the physical >=1.1x and greedy-exactness gate.",
+    "P7-B: prove shape-dependent quantized FP16 verification drift from identical checkpoints (Coder390 output 56: block 1782 vs M=1 1439). Verify MTP proposals only through the same single-token target calls as plain decoding, stop before rejected inputs, and replay Stop prefixes with single-token shapes. Preserve target-only RNG/processors; count actual target calls. Retain the old block verifier only behind an explicit Debug Testing SPI for the reproduction.",
+    "P2-H (2026-10-29): Tool/Value.swift preserves boxed Optional.none/some recursively in JSONValue.from and accepts arbitrary string-keyed JSON dictionaries, retaining nulls through external adapter and GGUF schema serialization.",
+    "P17-G (2026-10-30): explicitly check Sendable captures for the ChatSession streaming Task, avoiding the reproduced Swift 6.3.3 region-isolation checker failure without changing cache exclusion, cancellation or generation joins. Real MLXLMCommon compilation fails before and passes after on CLT 26.6 / SDK 26.5; Xcode 27.1 / SDK 27.0 passes both versions.",
+    "N11: q/k L2 epsilon correction (#633), supported MLXFast GDN with FP32 decay workaround (#740), quantized-prefill fused SDPA (#703); preserve local FP32 recurrence and grouped/unequal-value fallback.",
+    "N11: cache-list masks delegate to retained-window makeMask (#728); preserve pinned prefix in multi-token masks (#747), without changing local disk metadata, exact checkpoint and N8 rollback contracts.",
+    "N11: clear unused buffers in retained shared LLM/Qwen35 VLM chunk drivers (#710), keeping cancellation, asynchronous cache evaluation and auxiliary MTP/rope state.",
+    "N11: final-logit capability and aligned quantized vocabulary projection tiles for Qwen3/Qwen35 text/MoE/VLM (#614); full forward and MTP hidden/token rows are preserved; Qwen3 hidden-state projection capability from #672.",
+    "N11: use vendored mlx-swift 0.33.0/core 0.32.4; retain local package/syntax configuration and every existing Agent/cache/MTP extension.",
+    "N17: preserve media-bearing Agent prefixes on compatible Qwen VLMs with prepared-tensor SHA-256 identities, exact recurrent snapshots and boundary-specific M-RoPE state. Backport selected changes from mlx-swift-lm 3.33.0 (ca661dc6885f8603e911746838b60d312439a368).",
+    "N17 review 1: confirm Qwen2/Qwen2.5 VLM cache dtype with image prefill and decode tests and restore the app-owned closing note for Qwen reasoning budgets.",
+    "Remove the products and targets the app never links (MLXHuggingFace, its MLXHuggingFaceMacros macro, BenchmarkHelpers, IntegrationTestHelpers), their sources, the upstream IntegrationTesting Xcode project that imported them, and the swift-syntax dependency that only the macro needed. The retained originalSHA256 for Package.swift is the upstream file."
+  ],
+  "originalSHA256": {
+    ".github/ISSUE_TEMPLATE/bug_report.md": "1e91e4d49e31df3d81d2f6d68ba30b68eb2e0784d41f61072065341c51882152",
+    ".github/pull_request_template.md": "a7a0cb8fb6da5144382a68adbbd5b1603a939625a008d76111f7cfa907dd2568",
+    ".github/workflows/pull_request.yml": "988eed01a63bc9d2735b9b4d63aa0a8b236d112fe59fc0c4847e5ae31d788bdd",
+    ".gitignore": "33972af2525e542562a21c272a5f30a2d28ac6bd90dcb1a798d4769421b72380",
+    ".pre-commit-config.yaml": "3c1871b4b4b82f9125f01274f70e567cfeb63f1e8a01bc47afa18c323c577263",
+    ".spi.yml": "8be98dd748692da7fbd9d84b45a2a7e87b07241cd93fc40d877fcb64a4d5106b",
+    ".swift-format": "c537f975cf9a4fe922586cb5ccbc616dc78fa7f14a9e63c9e7aabc819e2b380d",
+    "ACKNOWLEDGMENTS.md": "b4bc930dbf80aeca4c3d0325367d9f8eb6b5201b7ed37ac6e624ee6aca7cf335",
+    "CODE_OF_CONDUCT.md": "081a39cd7e5860fdf04eec8d8feb2f9ceebb20d11b0b9f8163650e7ce1f938da",
+    "CONTRIBUTING.md": "a403cce44cd5bfa310ad17c721b035e58e1254114da7f7b3ba20ebe9ff27548d",
+    "LICENSE": "7b1d86acac816ce8192209d7e01141c129b4d48d474c15cc5fb4af62f497c323",
+    "Libraries/MLXEmbedders/EmbedderModelContainer.swift": "33a80db772a0f349ac265237a04d46839ba7b2eba74e2d1892c8057df48caf9b",
+    "Libraries/MLXEmbedders/EmbeddingModel.swift": "5d89aa87c5309d4ba0e5826367122ed35f4022d1e1d44646c2ef5d5d3ffc6391",
+    "Libraries/MLXEmbedders/Extensions/MLXArray+Helper.swift": "9bb600aad5034dc2da274bb7405ac2fd1561a46918c5139b9bcc7824c8cce72e",
+    "Libraries/MLXEmbedders/ModelFactory.swift": "d239501d8b16b5b640685cebafeb7c594c21a697992b558f97fc404e6edd70e6",
+    "Libraries/MLXEmbedders/Models/Bert.swift": "d4ef96f3af69ccfe6332d4acc40de3b8ab855b26ca0352b8020a1924d1088a88",
+    "Libraries/MLXEmbedders/Models/Gemma3.swift": "fdc0beefdd9ac670806ddc8d3e733be0acac19f0e32133f96e148e0112aacf0f",
+    "Libraries/MLXEmbedders/Models/LFM2Bidirectional.swift": "3ebb1e0f79ed9d8185decfd52c4f23769e171ca3aa141067a1a02f652bb2b455",
+    "Libraries/MLXEmbedders/Models/NomicBert.swift": "2bdc6fac5870cbd4c21ace5e9293bf65938698ecf25ff82f2e293b8a5c7da59a",
+    "Libraries/MLXEmbedders/Models/Qwen3.swift": "e0cb82b4ec7627d2b07c67129cbb9bd5f93d17c7a1b9a245656d666b0229a8a5",
+    "Libraries/MLXEmbedders/Pooling.swift": "bc24f07f02c2673224c33e4b5529ee2bb78672151d42dadbbf0efa8c3e867b70",
+    "Libraries/MLXEmbedders/README.md": "9c9cb20d414c99bbdf9fdeff8e4d7f170439512bb8b08763ef79d4208b869203",
+    "Libraries/MLXLLM/Documentation.docc/Documentation.md": "673c8f62a37dd343eba66f68d18c105642d71c9ca9ab31d9f9b6cd9d94076d33",
+    "Libraries/MLXLLM/Documentation.docc/adding-model.md": "a02bcbf08a8d05b018d4d974652b115fe5bcfd7702bd5cba3c4873579fb14852",
+    "Libraries/MLXLLM/Documentation.docc/evaluation.md": "bda6772ed0aae23eff41d698e99dfe2244111d28027223eb034465008e556e02",
+    "Libraries/MLXLLM/Documentation.docc/using-model.md": "154f6b23a116ca3a1bc824bdcb24caad890c04eea35ae1b2b606eb44c1a8419a",
+    "Libraries/MLXLLM/LLMModel.swift": "6c8f68ee07a381cc7149410f5d394c55e422c093dc083d480f5b0b68ab05d8a5",
+    "Libraries/MLXLLM/LLMModelFactory.swift": "7185ddfe5847fbbdd5b44b682c645d269ddfc3c33f18e405f6ad00e97e167bd0",
+    "Libraries/MLXLLM/Lora+Data.swift": "365678f7266f7ae572b5f7d5d81a1bbf0c509e8b7fc58c4f7a1b885295b1553c",
+    "Libraries/MLXLLM/LoraTrain.swift": "cc0768f8b724ae6b40df92ca5ffd54a76210bf2545e4a11e7ce994d5c0e58267",
+    "Libraries/MLXLLM/ModelConversion.swift": "a43707de143ed807a3d2bbc2801413dc78e1078985d8cd444d456947624d035b",
+    "Libraries/MLXLLM/Models/AfMoE.swift": "3c22964ac129b6670674b054afe3e7f5c28c6ed0a5bf3c9b352618ca7940d9d4",
+    "Libraries/MLXLLM/Models/Apertus.swift": "6e30ddaa40de574659d95de3e4c0707f14f901bae838c5d3b991ba891227ec31",
+    "Libraries/MLXLLM/Models/BaichuanM1.swift": "52102c8688a915750b695d3bea0782dab076461336a3e1aba4a2daf349af0b2c",
+    "Libraries/MLXLLM/Models/BailingMoe.swift": "053e7341da13fc1732adc7f8b1964304263f050ab0291481cae04f05c764a874",
+    "Libraries/MLXLLM/Models/Bitnet.swift": "14c372c65be97d9c6bd5005f96c997cdab907fb05cdb29fa5bacefa014ac4620",
+    "Libraries/MLXLLM/Models/Cohere.swift": "2e103ffc3e11b8c8045f1ec998f7929a0a69282d6212dd244832335f864e4420",
+    "Libraries/MLXLLM/Models/DeepseekV3.swift": "19c8be3972dc26e0399f11d7464094fcb9b62318fc888af725b82e1f7107efbf",
+    "Libraries/MLXLLM/Models/Ernie4_5.swift": "4261d9f821c09a8b089758aac357348de1fb6b90cf0c1c4e43dbeea1aef7e9a9",
+    "Libraries/MLXLLM/Models/Exaone4.swift": "320f7bce8f510f21e2a93b7ae98bcd3400b949cebf8820bbfdb9ed5cf52ef366",
+    "Libraries/MLXLLM/Models/FalconH1.swift": "9c6545d463eb9a521f2c4388e3ee75da6b0321b40736341866da4373b99d8b7c",
+    "Libraries/MLXLLM/Models/GLM4.swift": "6fee52d072da2c9541b939506f919908eba882204814b7ce34e68a63d5999f23",
+    "Libraries/MLXLLM/Models/GLM4MOE.swift": "7fbaf6c581ac37c8e2eff735ddf555bb039c2d34faefc097641394126b031ec2",
+    "Libraries/MLXLLM/Models/GLM4MOELite.swift": "b100c443d1fb778b0deb158435b175c1649886a0dc5fc9c486b0dd92919a575b",
+    "Libraries/MLXLLM/Models/GPTOSS.swift": "888a7aceb29dfe5ff07839843d0e3ae1e69ba381206012a99e2a0beea6e9888a",
+    "Libraries/MLXLLM/Models/Gemma.swift": "a46504ffd8783557e3f5ecd1a2ec83ee742b69b7e58eff8a46ca7ef12733b9df",
+    "Libraries/MLXLLM/Models/Gemma2.swift": "2bf2ec91e9af2ac0d0771b3d8a3bf534d57dc596ba8a59dc925e190f8643c5bd",
+    "Libraries/MLXLLM/Models/Gemma3Text.swift": "63159a2e723dc94e3d85cc3cf4396bbc80f37a1107f840b164e5d32362e58529",
+    "Libraries/MLXLLM/Models/Gemma3nText.swift": "9ef1fcca03ec5e2a563a651ffc0b3c1b0a94452af505d541515cfc11dc46292c",
+    "Libraries/MLXLLM/Models/Gemma4.swift": "bd7fc4ad11f6d9ad6bc5f4e4f143de65087c6febd274b7ab6f3d0f30a1d7e921",
+    "Libraries/MLXLLM/Models/Gemma4Text.swift": "ec3e3fd899895c507b4cbb74d8f7a9902e833e13410036a988535b4b5e5cef34",
+    "Libraries/MLXLLM/Models/Granite.swift": "06b843f0cc5d3f14039803a957c4f9b95003241f45a992ada4aced2166429a03",
+    "Libraries/MLXLLM/Models/GraniteMoeHybrid.swift": "1ed8e2ab4b1292ae75bda320141700d5f9f4eb67cb19b422ff978f80cf18da63",
+    "Libraries/MLXLLM/Models/Internlm2.swift": "c4e6c993100e2c40b2cec3fcaec49d4523d51fdad08605bfb94f3fb09c6b8047",
+    "Libraries/MLXLLM/Models/Jamba.swift": "ffe2dffc7516f3975b21e56485fc2caa82890c9633a23708e415da52ccda6b8a",
+    "Libraries/MLXLLM/Models/LFM2.swift": "54774cb95cf29a42688630c6edec28ad452eb424db420db57da3ff3ce5dfbd9e",
+    "Libraries/MLXLLM/Models/LFM2MoE.swift": "f187fd515dc15a4c7fd205fafc69904a65b49f4dffb82bf0ef8ca54fd8a5d746",
+    "Libraries/MLXLLM/Models/Lille130m.swift": "b66a3f4da771fd9498dff2191c1a6fa56ff88d356c4b9af79d0fc1d286bad10b",
+    "Libraries/MLXLLM/Models/Llama.swift": "231ea6f5f4e095b33281356fb7cba8b5ad96616d7c33f52b58894fe8c7890dfe",
+    "Libraries/MLXLLM/Models/Mamba2.swift": "c5a02aab6ea27253605cdca206632d71245dbdf82f4ed9d659a757817a9eb908",
+    "Libraries/MLXLLM/Models/MiMo.swift": "7b8aea2a1e2c3522fe94ec6370145159c4f819e58accaa220dc51e72809dc966",
+    "Libraries/MLXLLM/Models/MiMoV2Flash.swift": "b041c351fb78647e28e2f3302afb02d207a56c33f49ce823f6d7cad4ab351c19",
+    "Libraries/MLXLLM/Models/MiniCPM.swift": "7becce4573f0069042c9e5107bd00bd2e963244de874563f93f8bef37153795f",
+    "Libraries/MLXLLM/Models/MiniMax.swift": "72e3e03e7b8a5026b02a8311bb469114df20c4537f8e9ab1fa54ea2fef34523b",
+    "Libraries/MLXLLM/Models/Mistral3Text.swift": "8d430ed580bf1d1c06c5b0d5489674711b7dce9d0b345c820361ddd9d5b39992",
+    "Libraries/MLXLLM/Models/Mixtral.swift": "9772eb8a23db68ad873163650b948b03ecc236417ef8a20cc1028f9a4d5d3a54",
+    "Libraries/MLXLLM/Models/NanoChat.swift": "b30ad452191f41c69867c5e5684d9ff8432107e4530de37d156206efab3ef4c1",
+    "Libraries/MLXLLM/Models/NemotronH.swift": "56c0bce9b0850c6f8a32e19f72ca740977a42a665395710b05e521c73b080ff9",
+    "Libraries/MLXLLM/Models/NemotronLabsDiffusion.swift": "5eb326fbc8013c2b50899a70326947bf2f07343ba4789bc31dfa9b43bcbfd396",
+    "Libraries/MLXLLM/Models/Olmo2.swift": "aea921bfc6eff3b4e210b9c0c6bb6877728ecd77a2c05bee5298b0eaa4f7f432",
+    "Libraries/MLXLLM/Models/Olmo3.swift": "b8ed779f915e75e284b5d1e384c9c8c54d41e6bb8bbaa84ab79ca4e19e007e34",
+    "Libraries/MLXLLM/Models/OlmoE.swift": "440266220474ba9061ba2ad2949ab067599f2f7813e64e033282e15b8b762b56",
+    "Libraries/MLXLLM/Models/OpenELM.swift": "cfd12f539ea729cca7a3f75569fef2206c31c8828d2b86f6752c1cb267fbdd4a",
+    "Libraries/MLXLLM/Models/Phi.swift": "9da1fa89856b08d3477d20cde2594a5ed7a4eb412ce434901f87658ef8d9877f",
+    "Libraries/MLXLLM/Models/Phi3.swift": "200e1c31244e1c1e33cd15d9bcb81b40b303de458ec134f625d964e2a0a99d3d",
+    "Libraries/MLXLLM/Models/PhiMoE.swift": "6bfd15e1006bf812983e6fce6a8f8facaa79d90f0e0f3f82e14db0d61aab24df",
+    "Libraries/MLXLLM/Models/Qwen2.swift": "e14a31a0fb6b39cc725c2e8094aea44003660cd7c70dba31ef5605084bed5279",
+    "Libraries/MLXLLM/Models/Qwen3.swift": "87550f9dda7f75382d8202e324b592a0919f425b1489a11bdaada44c696166e8",
+    "Libraries/MLXLLM/Models/Qwen35.swift": "73bd7444b6a25b4503f64ff0bda4ec1568692a2afe09be6f9b8c2c49db2ebcdb",
+    "Libraries/MLXLLM/Models/Qwen35MoE.swift": "525cd3f830f1bb3bc8c97d0bf012c7e97b418194d23410ee64a2a68d0303e1e7",
+    "Libraries/MLXLLM/Models/Qwen3MoE.swift": "00660ffc49f65fe3b019816012084b669e9eb66f5dde27948b888bb1ba335ef5",
+    "Libraries/MLXLLM/Models/Qwen3Next.swift": "2aac410311e5ae6ad59cfaa6fdf92e06adf36dc2a72e8fe6658f397e82b31b00",
+    "Libraries/MLXLLM/Models/SSM.swift": "094bc6858e6abd7ae488bb73f5fa1c59b46ee4b0d81c6f3e5b188cb292d7ad9c",
+    "Libraries/MLXLLM/Models/SmolLM3.swift": "f091869bb62fa09f46b25946407c9633308083a99ce548796d56b6f0eee9dde3",
+    "Libraries/MLXLLM/Models/Starcoder2.swift": "89e51b514d38cb333dde48bbfc7c21f3fc4fd29f76b56d4d6dd1f8b01f797b08",
+    "Libraries/MLXLLM/README.md": "9d9249cab3acb9bc7c19d37a97cf37b47cc75ea260699e91080715afddf43472",
+    "Libraries/MLXLMCommon/Adapters/LoRA/DoRA+Layers.swift": "1b2da47af4c3f5dff2f9226dfbfb4a0c61377fafe324ec1dfa15bbb700a5fb6b",
+    "Libraries/MLXLMCommon/Adapters/LoRA/LoRA+Layers.swift": "09cc43562f0c5809b5ae1b8ed1bbb474e8fb29226e6414b9ceecb48c500c7b9d",
+    "Libraries/MLXLMCommon/Adapters/LoRA/LoRAContainer.swift": "b625a74b9f70f242240ee2b751aa285f68c78f056d294d15beffeeed4cff3cd1",
+    "Libraries/MLXLMCommon/Adapters/LoRA/LoRAModel.swift": "4aedbe5c2991aeac887aae569958bfa6f8317d83e7be34339d43bc6b2d2218b5",
+    "Libraries/MLXLMCommon/Adapters/LoRA/PEFTAdapter.swift": "3bfc82d8bc751b767ec4588519c82e4d9621cbe318b24a42b1fc69544f04fb04",
+    "Libraries/MLXLMCommon/Adapters/ModelAdapter.swift": "fb6e8655ddef12c9083d676916231939a3f1f073084fffff3e282589e5c53ccd",
+    "Libraries/MLXLMCommon/Adapters/ModelAdapterFactory.swift": "18edbecb38ea77954ab8b4ce44b7678206ee147dc2cf963874f4cd3a18528e3c",
+    "Libraries/MLXLMCommon/Adapters/ModelAdapterTypeRegistry.swift": "94047b5eb4cce31808db26083d410d6352e4ec9f62d715ab58e1f1426672644c",
+    "Libraries/MLXLMCommon/AttentionUtils.swift": "ea134ace537ba513cef203332ad161c5bf539b8d669be45ab30e784d50dbbdef",
+    "Libraries/MLXLMCommon/BaseConfiguration.swift": "51006cac17e4b01a45362039a68566a5a698a6806c56890bc1e5414b2bef6ed5",
+    "Libraries/MLXLMCommon/BidirectionalMasks.swift": "f88da44e017e4ca1736638222ae3b8f43a88fa6479204022d29dd7d3f3bcafc7",
+    "Libraries/MLXLMCommon/Chat.swift": "434cda0af391a91531735e105060bf89abeee3bfbee6796ca11fad11d20b7bdf",
+    "Libraries/MLXLMCommon/ChatSession.swift": "676db741d2f90ab6ead77f6c6d328b18545f09f8dc0cb6c58c7c89be1907ba6c",
+    "Libraries/MLXLMCommon/Documentation.docc/Documentation.md": "2d6f6164b3a0b5b9844271b616edd580d8aadc7e1bb13a6739657adca2758394",
+    "Libraries/MLXLMCommon/Documentation.docc/developing.md": "0c23f858032d9f8f8cded26a69d8b86121db62c169becd9b99d63e48d6cf0fe5",
+    "Libraries/MLXLMCommon/Documentation.docc/porting.md": "638dd5b9a3696cd9da49e1a2b61d0953d23d1dbd6c2990336394b3f391ed0659",
+    "Libraries/MLXLMCommon/Documentation.docc/upgrade.md": "2bf48d80f5f11f372bdc5f0ac90e5b7ddb05d7a5b31500b91708ddec410662fa",
+    "Libraries/MLXLMCommon/Documentation.docc/using.md": "fbddd56336ba56ed131e03c0b4324b4726ca5a15cf62f68f2eba8e5b5ef25e69",
+    "Libraries/MLXLMCommon/Documentation.docc/wired-memory.md": "4d7b3e1fd1fe150096d2191441b3f3030aa9c22158c7ddbe69bbbd443ae66328",
+    "Libraries/MLXLMCommon/Downloader.swift": "a779b9ee8a5de0775dec38dfef580b9487ecdace994cc2907a5e2ae655a5447c",
+    "Libraries/MLXLMCommon/Evaluate.swift": "5985b6d6058296d6be543a4ef774a877c076da1b3bc15779521878a464c40490",
+    "Libraries/MLXLMCommon/Extensions/Encodable+toolResult.swift": "8e67b4126d710265a26e7a4a2d56f0b317263b33b6bee1da1b94b6c0e09b9de2",
+    "Libraries/MLXLMCommon/Extensions/JSONDecoder+JSON5.swift": "c6542c348d2150e79c6648167f08e96d4be97872306012f87960d7a3b95181ba",
+    "Libraries/MLXLMCommon/GatedDelta.swift": "500c83f4cb62ab8b3a712e547554dbee0abd2774a0d7be631bdfad3f25533090",
+    "Libraries/MLXLMCommon/GenerationConfigFile.swift": "18416c5db732c44eaa54b870ddbc25ab9ed2cd38db5d84d43ba76473b04dd231",
+    "Libraries/MLXLMCommon/InterpolationUtils.swift": "50a767476d2cafa9e961865fb29b6ae47cf5d325fe42e0e4c5d64c9d340081f8",
+    "Libraries/MLXLMCommon/JSONDecodingTypes.swift": "e9dc9a0382b649ad4fffab27403c30efdd30570fee07eea3dd874652504a161f",
+    "Libraries/MLXLMCommon/KVCache.swift": "62ed96daf31ea18803b0e3517bd3a573b1a922436779e60f5507542f30fac779",
+    "Libraries/MLXLMCommon/LanguageModel.swift": "96a75f02bc029bb7ce022fe684a9481ab531f5cc5cc0bac74350da0af6a2dd3e",
+    "Libraries/MLXLMCommon/Load.swift": "17d516e025b9414d9eacb5615e4e7ad5e447ad050178f9f23e373cae6c8ae71a",
+    "Libraries/MLXLMCommon/MTPDrafterModel.swift": "614319e652e226f1e6bb055106eae96c4051d7171b9091f843d0b4e9eeb5883d",
+    "Libraries/MLXLMCommon/MTPDrafterModelFactory.swift": "4b0ba765726110b5aef6bb8ce384502b8e1b5828bd1349d9d9decdeff450aca2",
+    "Libraries/MLXLMCommon/MTPSpeculativeTokenIterator.swift": "3dd2acdd1020c0d2ef7159729709e3598504e75d0795c0278717e3ace4f9217c",
+    "Libraries/MLXLMCommon/ModelConfiguration.swift": "5dbb5be2e8b1310c51f5dac935eb40ac2064ba83b944ad1e16b52129ba6be6c7",
+    "Libraries/MLXLMCommon/ModelContainer.swift": "aa25713a243d053d0162f5b9a8d6e4cca4022ebc235171caf9244a4cbd29b995",
+    "Libraries/MLXLMCommon/ModelConversion.swift": "3517aaf2f7f560869634bbbafd05312ac77cfe020ba03c399971e78581ee816d",
+    "Libraries/MLXLMCommon/ModelFactory.swift": "92a718aeb308dfcba53833374e4327c53236fdb71a7695441d4285363a3e567b",
+    "Libraries/MLXLMCommon/Models/Gemma.swift": "ae8ba8e4a72419847ee9336ed8812dac681510cbaeb2725b93f7f46a8035e445",
+    "Libraries/MLXLMCommon/Models/Gemma4.swift": "090a1bf6209bed8e8628e5347f12e735c6c543150bb04005b67d8ce48c1a9653",
+    "Libraries/MLXLMCommon/Module+Extensions.swift": "aef002ae9c66f6d39fe5e8c430eb24c1736856997b6fc1a11ee4cc3d974149f7",
+    "Libraries/MLXLMCommon/ParoQuant/ParoQuantLoader.swift": "25035fbd9b3aaba156fb91a371ae8cb0c7f49849173b1e38f778c8f6bbcc8765",
+    "Libraries/MLXLMCommon/ParoQuant/RotateQuantizedLinear.swift": "5bc2903a6c1e7208cec6d50935af15af10a00d7c0373b137d9b90dc895124d4a",
+    "Libraries/MLXLMCommon/README.md": "9562d344ae6203e4b9ac63cb8ec842c172f32415a4a1d1ead68be10aa142ee83",
+    "Libraries/MLXLMCommon/Registries/AbstractModelRegistry.swift": "6f14a03b2f8fde9bf412a953571623cafd2b559b0054486bf051a17f82524584",
+    "Libraries/MLXLMCommon/Registries/ModelTypeRegistry.swift": "31cff8567143f5efc839f1c38b7ed50a917f814c2c4eb76e9f679863f82de7b6",
+    "Libraries/MLXLMCommon/Registries/ProcessorTypeRegistry.swift": "ed03d29b0ded66107facd6e8d5cab36bb83e4d66c7ff3f2630c4c841bc0b81f1",
+    "Libraries/MLXLMCommon/RoPEApplication.swift": "03bf805639c16b5afa0af79cfd2dee09daa77410ba3c02997bb5f0c191426a27",
+    "Libraries/MLXLMCommon/RoPEUtils.swift": "6bee28eef8c2006c2570dc2b262bf75b942fe00a0f755b0ec47f0bf008d14633",
+    "Libraries/MLXLMCommon/SpeculativeDecoding.swift": "05ef81dcef677657f9ea0d91fdf7498b12bced9e78103e4c7a4108dcc325ceae",
+    "Libraries/MLXLMCommon/SuScaledRoPE.swift": "e674ed5c9ba57868b011f2cb3dfa707c46defa19b8aa8ba841b92cbc95ea7963",
+    "Libraries/MLXLMCommon/SwitchLayers.swift": "1620b07443479fddcdd7a48839e9ff170136ec3a2222b401d95f1a24ff9a7e4f",
+    "Libraries/MLXLMCommon/Tokenizer.swift": "2e003ed61919b401e38d11ccfb03004f291b0f293397a7c5c0eac327860b5d2f",
+    "Libraries/MLXLMCommon/TokenizerLoader.swift": "686186af18a363f2af441445af486d2073d9ec3b4775d94ee419805c22a5021a",
+    "Libraries/MLXLMCommon/Tool/Parsers/GLM4ToolCallParser.swift": "5f64045b596508b321ad235b01bfd2d9aa82807d29e86f1c6f62809ca81f512a",
+    "Libraries/MLXLMCommon/Tool/Parsers/GemmaFunctionParser.swift": "dac1976d7c78eaa6d5d9819a0102c6a611917294d97334a3ed8f7750a356cdef",
+    "Libraries/MLXLMCommon/Tool/Parsers/JSONToolCallParser.swift": "e33950376a2694a58f30ca00352a70881d97bac901be09ca49de44dbe7f491be",
+    "Libraries/MLXLMCommon/Tool/Parsers/KimiK2ToolCallParser.swift": "fd03e6a0a487706587185fdc8947e5d07c907145b5924e1121074584ed597802",
+    "Libraries/MLXLMCommon/Tool/Parsers/Llama3ToolCallParser.swift": "027b1d58882f18ff4a6259ac81da704873f61e0f5e54dba863bd08c48c39b940",
+    "Libraries/MLXLMCommon/Tool/Parsers/MiniMaxM2ToolCallParser.swift": "e8e7d92ac5f6cd045fff79d6ea2cfafcae2a888ee02929ea71ef6b24e74af4e9",
+    "Libraries/MLXLMCommon/Tool/Parsers/MistralToolCallParser.swift": "c69b4f46dacbd8981ac04441694299cc6e4619571942afdd8666d77868c0823c",
+    "Libraries/MLXLMCommon/Tool/Parsers/ParserUtilities.swift": "6b3a947c65709f6dd05fc1f3121517d5c8133e50cc73dd227df8d22ab0f550c7",
+    "Libraries/MLXLMCommon/Tool/Parsers/PythonicToolCallParser.swift": "655d3a47ef4c587c7740821662dc0cf942ec5691331a1511530f4c2bbc38c2d6",
+    "Libraries/MLXLMCommon/Tool/Parsers/XMLFunctionParser.swift": "5b5b0e03d4e23c4fb85356008bc9997af5efcbbf8c4d005b189e354642eab7dc",
+    "Libraries/MLXLMCommon/Tool/Tool.swift": "461d774bc3b60e090dc758bb651ca70779330c397a0aa115cde131b729547209",
+    "Libraries/MLXLMCommon/Tool/ToolCall.swift": "8b81f253787545ca8abc5d47c4df6bb05ebe286039ee23b23ddb9ad88fe52124",
+    "Libraries/MLXLMCommon/Tool/ToolCallFormat.swift": "d1c03dbdf26eb1603efdc080d9dbdb6883bcbd3ba22c09e32d1f9651f97173e5",
+    "Libraries/MLXLMCommon/Tool/ToolCallProcessor.swift": "61cd163a65a2fdfcadcbc28106eaaca14a1a8ec7104760d98ff4420ef4c2c6ba",
+    "Libraries/MLXLMCommon/Tool/ToolParameter.swift": "11485173719a25b271b655071b5668c52872ef0447eab963dfe31befb9992846",
+    "Libraries/MLXLMCommon/Tool/Value.swift": "b79bf915e3d105e4b36922968924986a251d8edaedef043357c1eb2ca13ee9fc",
+    "Libraries/MLXLMCommon/UserInput+Audio.swift": "5002daefeaba3b80194f930d9b02de170913da64fe6a892118885373fa935e02",
+    "Libraries/MLXLMCommon/UserInput.swift": "286661d6a0e54496271ebd4748184f52dd61fdabf5925ad6e89605a8a6c0d933",
+    "Libraries/MLXLMCommon/Utilities/SerialAccessContainer.swift": "673509b92704520f87f4cd0668bb98e020ced17f19515de2b704be71bf51cabe",
+    "Libraries/MLXLMCommon/WiredMemoryPolicies.swift": "72e2306a2493ac7906e0262b2cafd6d09523b6fb7b526d6f25ca8ae2b37a28ca",
+    "Libraries/MLXLMCommon/WiredMemoryUtils.swift": "ac9aa63f4680b60ad4f869b622ea9dcc45b17b0ca18bec928176c64f9b92edff",
+    "Libraries/MLXVLM/Gemma4AssistantRegistration.swift": "bfbc0b12e6c5fa9a5559c4ce1db26f7dbafc7cfe22fbd06d4f59ff5fd8754c53",
+    "Libraries/MLXVLM/MediaProcessing.swift": "6158b391dd9406b71f4495f05f2695f4bf92a62d0f45c4c96ccae33b5091f322",
+    "Libraries/MLXVLM/Models/FastVLM.swift": "56cb9607db610ecfcb34397d4a1c2bcd5186725a1e3ded512248e445748176c9",
+    "Libraries/MLXVLM/Models/Gemma3.swift": "e8266e232d563f12f827d1134570f65fe80a7bb6e7f8d65a566b031f386481c7",
+    "Libraries/MLXVLM/Models/Gemma4.swift": "b6aae418976bec8626aa80b0508f514b6c520fa56075446ffeeda759df9751ce",
+    "Libraries/MLXVLM/Models/Gemma4Assistant.swift": "eb184ce9b89f2ac97dd24d9331e6e94811e153fda1a0d82812fbba4e4e988acf",
+    "Libraries/MLXVLM/Models/GlmOcr.swift": "644ae8dabf8e941eb4c9b7b667a6db4b213dbd2cc1df39019e9a29aeae0d2a45",
+    "Libraries/MLXVLM/Models/Idefics3.swift": "7139db065e491030288100307ec04188cbc419557d6e6ddd85911944c840d8c0",
+    "Libraries/MLXVLM/Models/LFM2VL.swift": "e20eb0423daefb26d56ac8529932684cc09677c0bae2320feedee1feb1656ab1",
+    "Libraries/MLXVLM/Models/Mistral3.swift": "1bb410594a8b2f8f068c39ef3a6a7c3cb5a35a9c540768ad26c57306d08d7793",
+    "Libraries/MLXVLM/Models/Paligemma.swift": "e9d8ac02e2a9976853d8797060caff1154a2751548441ee53e8571f991dc7bac",
+    "Libraries/MLXVLM/Models/Pixtral.swift": "510e7acee408436f1b845fdc942051c51539042a917c1bc834c48d80e77f6d73",
+    "Libraries/MLXVLM/Models/Qwen25VL.swift": "0b1394ba82c4359a75b881860e09af486cffc0129f454c2ab53682037aa61fb2",
+    "Libraries/MLXVLM/Models/Qwen2VL.swift": "292dc1a814023463b30f8c5174db330096ee90dcc25b0284d8632bd3534f977c",
+    "Libraries/MLXVLM/Models/Qwen35.swift": "8784b198d9a986e96d8968e04bc64da03d930c99ef3fc559843976fe698612b9",
+    "Libraries/MLXVLM/Models/Qwen35MoE.swift": "bdc523f9a5d59e053705fbafd7db779c784bc2906054072dd3c960dd844c16f2",
+    "Libraries/MLXVLM/Models/Qwen3VL.swift": "eed2e02857f753e2c5e2c9766633383fe67cb9fb27a3e920923268285936893a",
+    "Libraries/MLXVLM/Models/QwenVL.swift": "531403bf2e7b14f58a029e17eb7a8497a293f90a6f20117dc75a98b4ea979adf",
+    "Libraries/MLXVLM/Models/SmolVLM2.swift": "e06594817260713ca32ead481f2a45b7a76724e9fcd95d0f17c0f46753a26243",
+    "Libraries/MLXVLM/README.md": "c6181a98d17b834fcacb358245b47f41ff33a2434d03199dd6439b051ec1b1ea",
+    "Libraries/MLXVLM/VLMModel.swift": "6ae0179415baef2ec13bf5a97aececc4cae39db6a0c7f3ef2f0f37e432392a46",
+    "Libraries/MLXVLM/VLMModelFactory.swift": "f754278a81c182a60dfdbab4871fbbf09ddb4bc77307272f310b9a5a1c24d292",
+    "Package.swift": "f03c532f6e128c04cc76fa5d92d05fd3bc1408ab9a883f86605bb9866725ffa2",
+    "README.md": "469b46ae10d908288d17b7e73a45cf90863d14ff7285e26a2c106e67c4733659",
+    "Tests/MLXLMTests/BaseConfigurationTests.swift": "e064186ea03b7601fde8a0a1777e72b1620d6e0cb2e7a43be9d98535b0ec276d",
+    "Tests/MLXLMTests/ChatSessionTests.swift": "d10a57e4e00f67e4f74eea038f5b6aa2902170da3476b4e3eb497634f565ba5b",
+    "Tests/MLXLMTests/EmbeddingPoolingTests.swift": "dc489245953d6d90a3c64656e138881c3a20dd3572055d5ad6e291ea511a9503",
+    "Tests/MLXLMTests/EvalTests.swift": "ce18b62b7aa1225907263590954115a244c5f63dfaaa70cd57547f8f44073d2b",
+    "Tests/MLXLMTests/FalconH1Tests.swift": "c22c6670ebcb62266ef2709a5a3fc8089f4a0318fb872d403dfa4347429767ec",
+    "Tests/MLXLMTests/GatedDeltaTests.swift": "1be0c6f238ba4bd23516be2c7343f0deb26328f0b79dd7f2e16bfa2cc3fe3b81",
+    "Tests/MLXLMTests/Gemma4AssistantDraftModelTests.swift": "e7fae9bfaea9187f9f0bb6111859b4f9d912ddf6646a4fc9e1e4026b2c812fc6",
+    "Tests/MLXLMTests/Gemma4ChunkedPrefillTests.swift": "cadc51d2d563747bd3b2ddd32042bd8decfe9a0e7df14d1802ac6b5548517fb6",
+    "Tests/MLXLMTests/Gemma4EmitDrafterStateTests.swift": "ede41ac636378d5e64933d418dad07f008761cba759bc7bb7ade7524765778be",
+    "Tests/MLXLMTests/Gemma4KVSharedLoadTests.swift": "7d0417fb58d4d1b50ae90d90059b89dc6ccded3f4d2553fa2b4088a71d264bcc",
+    "Tests/MLXLMTests/Gemma4PoolingTests.swift": "a47017bde7c9bbb23af976d39416bc53ed06509bf865685f37935c98cad4c897",
+    "Tests/MLXLMTests/Gemma4TextTests.swift": "bb6794bbd99ecb08744bd30d3153f029a200fa5d2fe9838490a994eef6bf8277",
+    "Tests/MLXLMTests/Gemma4UnifiedTests.swift": "ce4303ee19e102c192d75449490bc873b24f0e6ef6899d043d8acb1607425465",
+    "Tests/MLXLMTests/KVCacheTests.swift": "b3a473627fe767a4a2a6a810f4fd75992eb3401cd8fb30345a72a911970acf95",
+    "Tests/MLXLMTests/LFM2BidirectionalTests.swift": "2fc2dbf4b0bbfbdb6dd9e6e1cd6f8fa0a3842bd1e12c018b831cb6a40153668c",
+    "Tests/MLXLMTests/LFM2MoeRoutingTests.swift": "8faae6f737a0a6a582326e5e845b9c8534b42b875069857f0515dc9dbc65ae93",
+    "Tests/MLXLMTests/LLMRegistryTests.swift": "1403e1690a86b12054bef767907791c382a7a39802bd1abca099628811014b4d",
+    "Tests/MLXLMTests/LoadWeightsTests.swift": "c8940d5be9a52ced0bee05c501b3ea13f6fc83e72ad6aae0e89946e08b04d628",
+    "Tests/MLXLMTests/MTPDrafterModelFactoryTests.swift": "e6d826b2c984b8cb99c306b83dfa8fc27b968b398a4ac8da04e74fcc68b58e0b",
+    "Tests/MLXLMTests/MTPDrafterModelTests.swift": "45969bac0443d3517f32ee2823a733d8b554717b3c26875f2735622710b2db4f",
+    "Tests/MLXLMTests/MTPGenerateAPITests.swift": "499a18f68f542b18bd75c7efb96f03fd031bb22a64329e5c4d3d603945e8c945",
+    "Tests/MLXLMTests/MTPGenerateLoopTaskContractTests.swift": "e9280e46244c8997d149419309e7827da7949b767212ce002f9596b2cfb78ee8",
+    "Tests/MLXLMTests/MTPSpeculativeTokenIteratorTests.swift": "f09f97566937047013c83e439b8051860824d27d7d36ad04e5ab429fd8d035a5",
+    "Tests/MLXLMTests/MTPStatsCollectingTests.swift": "09194d303a3ee7c7f7f0d90d5573c28599057775865eb4c0bdd4e12693f94cb4",
+    "Tests/MLXLMTests/Mamba2Tests.swift": "4f392ecaa7ce6a7ca51e7eb7b09492cb62049bf02f5ba4908aa3c5d730ddb85e",
+    "Tests/MLXLMTests/MediaProcessingTests.swift": "7dca77db2b8e862a582b7431cf60d4361d1e0863222edaeaef66e67e2b7b956f",
+    "Tests/MLXLMTests/MixtralTests.swift": "61b6135d6fd4370b4c52c12bd9ad3f64f242cf68ce6cc48559c020ad8ff069c1",
+    "Tests/MLXLMTests/ModelConversionTests.swift": "a2ffdcc06ffa585a03d42903229142a006fda39c95273c0c4508f46f14fe6f09",
+    "Tests/MLXLMTests/NemotronHTests.swift": "e40660ea9a6215ad7e20117d014c5b594a76a216aeaf64a59a98427acf57ece1",
+    "Tests/MLXLMTests/NomicBertTests.swift": "80563dd5099105b58fcdb1ba4be19b7235e06b8acc00371edfee90992c203ca5",
+    "Tests/MLXLMTests/ParoQuantTests.swift": "3aeeeccd3ae4e7ef20f6fa4b085a6a9d82a1bd4cd9692394a0368030b5ea157e",
+    "Tests/MLXLMTests/Qwen35ContinuationTests.swift": "c14e05595ecb488a8fdbee2751cb6729060a2a6e2469ca518d4f40629992e11e",
+    "Tests/MLXLMTests/Qwen35SanitizeTests.swift": "66e5e01a127b73cfac3ee587cfe40eb30ea7a9ad96aa5aaf3d7cdd4aa86fe75c",
+    "Tests/MLXLMTests/Qwen3VLProcessorConfigTests.swift": "a524da72e2f2ad32d3f8d784dc1a125e3a62af4d8864adeb2de7e41dedc4082a",
+    "Tests/MLXLMTests/Qwen3VLToneCurveTests.swift": "1408e8a4628ba611d250ad35e0178859c8a4d2801663ebb89a4c0245f62c8975",
+    "Tests/MLXLMTests/QwenImageBudgetTests.swift": "e1053d28b3369e33c8c8de498d4732e076dc69d6732a29ed377ee70d7669816b",
+    "Tests/MLXLMTests/README.md": "60cd9c600a4bf5a6ec535787ae9008383488bb7cec5d8858460723d4ae3ba8e9",
+    "Tests/MLXLMTests/ResolveTests.swift": "3062291be2ed91e4bb6d955b0d007500d6e621ec5292391604e8df1e2a2df9ce",
+    "Tests/MLXLMTests/Resources/1080p_30.mov": "7478ae862e108aa390debda54af199b2cc4a63e49bc59577013227814650bdac",
+    "Tests/MLXLMTests/Resources/audio_only.mov": "d7c66e51d8d7d30de7fda3ec0c442c4e7f8dc118f4d67ee65f5585e5492dddf0",
+    "Tests/MLXLMTests/RoPEApplicationTests.swift": "220626a8228145f3c82d8e102aa53d153c61479735c6b268ec43e62a6b4338f9",
+    "Tests/MLXLMTests/RoPEConfigurationValidationTests.swift": "91a956d0e66f8e7ee0947ea73a6a2c50f3d80d884f170eba73c95acc1e1360fc",
+    "Tests/MLXLMTests/SSMTests.swift": "c4540056c8aa0867418ad6e999b3d8ee2ec0f6dc77e828e2791cef3c4e87aa1c",
+    "Tests/MLXLMTests/SampleTests.swift": "72c95c9593e73c63ee9133c4bfd4d3a7770b2dc88267b3e66933e2073264d5ca",
+    "Tests/MLXLMTests/SmolVLM2TilingTests.swift": "1fed5594ef841a0d34396310ee1341864d02f0d6e2a7d408c468d58eaca2c0da",
+    "Tests/MLXLMTests/SpeculativeDecodingTests.swift": "fb6a46cc01dd9f9cc0db80a7c2030330a95b7a09e62895394d96884759a428d7",
+    "Tests/MLXLMTests/StopStringTests.swift": "021f8b01b14ea028015ef0e88fc3b8c2fdfda002f8912df81a2786caba2fde40",
+    "Tests/MLXLMTests/SwitchLayersTests.swift": "1c81d2aa4d23f4943229ad912f2fd4cae6c170e6f4c484de726c37879b96a830",
+    "Tests/MLXLMTests/TestTokenizer.swift": "fd4d90bf92d534fbc672713d7fae7ae306a9c73af8fe9268a33939839cc9d900",
+    "Tests/MLXLMTests/ToolCallIdTests.swift": "794447f746220398704868417c3c3142821328b1a599fcc364b6d56f2efc737e",
+    "Tests/MLXLMTests/ToolTests.swift": "31d5ef2ab65612f20a8331b23124ef644cae93cd94c2b0ded3865ed418ee0603",
+    "Tests/MLXLMTests/UserInputTests.swift": "8f11f5ec20f811263be4a57189dc426cdf9958f8a0823362dbac531819589c13",
+    "Tests/MLXLMTests/VLMRegistryTests.swift": "ae5609a03e481d813e46d86f093651092e91b2d4cd87ca3b6ac8ff0a60456d27",
+    "Tests/MLXLMTests/WiredMemoryPolicyTests.swift": "4f8b78faccbea84524369d116d7477342f12084baf2791faac567db84523dc7d",
+    "Tests/mlx-libraries-Package.xctestplan": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "scripts/verify-docs.sh": "540f8c38752e10c0a58d8cf76ee2afe62e7eddb5476495c00d20ec585a5bcff7",
+    "skills/README.md": "33f2f0210e936e21c981b4caa16b49f397ec600a9ed3e7e8bfdac7face79733d",
+    "skills/mlx-swift-lm/SKILL.md": "050a1a81cd311f5ea149fbcbd758e566129080eed831ea97b9638fcc453239ab",
+    "skills/mlx-swift-lm/references/concurrency.md": "33e71f3ec2d801fb6dc13d6245ac4c2079ba9a49f94109013708b6192c09549d",
+    "skills/mlx-swift-lm/references/embeddings.md": "6d479b2c8bc0988f815218473c6320b37a33795e382d7376ca0f60980f53ee1b",
+    "skills/mlx-swift-lm/references/generation.md": "b018d66f4a263be3eea1f25390c14e572545125710b0f9f81d9b9297bc16753b",
+    "skills/mlx-swift-lm/references/kv-cache.md": "ca1e9e9649405c7d2d070c14993af0877a353ab0d079adbac723ca1455e55750",
+    "skills/mlx-swift-lm/references/lora-adapters.md": "950720227238c652c8aa09c8c3c5df3585ae98d93a901ca81ce1f7c5d4e4b54b",
+    "skills/mlx-swift-lm/references/model-container.md": "0887526785cd25dac72cd459456009544fae06fb80a31f1b780207e6c19e263b",
+    "skills/mlx-swift-lm/references/model-porting.md": "2fca7551a6e0a77cccaddeb4e281cdaa6402b0a93a900ae08b42a8732782acc7",
+    "skills/mlx-swift-lm/references/supported-models.md": "8557af4bb59735f07e965cffa84f11300fe933b75b18aa5db1bcdb87a6481cba",
+    "skills/mlx-swift-lm/references/tokenizer-chat.md": "9e7cc851eb82be6603d7521f827250f6b141cd52f7dd12e17ac9cf761f4fcd7f",
+    "skills/mlx-swift-lm/references/tool-calling.md": "0ac0542fa50fcd0eecb7ec21bb1b213ff353b5878125fb85d23ad990de286185",
+    "skills/mlx-swift-lm/references/training.md": "65511e1cee42c6ef3e549731565f30ae2bcf44ce7b12e4dfa45d999342f0d226",
+    "skills/mlx-swift-lm/references/wired-memory.md": "6215e6c76ebbdce729296d294cc8bac4873fbcc47a0f0e95d5348074aea5f947",
+    "tools/fixtures/FIXTURE-MANIFEST.json": "ac9c83adeaceb8a372d5a00db22321d25a34a929ce2687ebb956a2de9e1b5163",
+    "tools/fixtures/FIXTURE-SCHEMA.md": "290cdece363700a7c317e64647e29518dc0fbd1a0b2d27f280c087b095ccb77e",
+    "tools/fixtures/README.md": "778cd78b3862bed9de862c46650ba0909831a6e2a64db4ca5489483122a5a1a7",
+    "tools/generate_mtp_fixtures.py": "1e1f708c6abddccfa8c7cd3ba2cd775e517b6c9bebd230b6ac98b5b3a70f16d4",
+    "tools/inspect_drafter_layout.py": "301697b47379867c3c9d784b894b0b12478892bcb4c8b7665a82008917a5e100"
+  },
+  "revision": "65be34c64237c0b5da348169d3a9b59f37453fe2",
+  "upstream": "https://github.com/ml-explore/mlx-swift-lm",
+  "integratedUpstream": {
+    "baseline": {
+      "release": "3.32.3",
+      "revision": "3b339ad6e3b3f44c8121ecff5131c7fd55e075e6",
+      "strategy": "Selected correctness fixes on the retained 65be34c API; full taken/skipped accounting in the Build290 item 3 commit."
+    },
+    "revision": "2fdad9ea16f763688897182b7db3f581b47d5808",
+    "reviewedThrough": "2fdad9ea16f763688897182b7db3f581b47d5808",
+    "strategy": "Selected compatible fixes; base revision stays 65be34c. Not a full main rebase. Decisions list every commit since release 3.32.3."
+  },
+  "upstreamDecisions": [
+    {
+      "revision": "ac6f5651a423b6ad9005332eed583dd336e59a53",
+      "subject": "update documentation and skills (#489)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "ce3950e3f11e48a8ddf1a10a366dd911447363e0",
+      "subject": "Drop MTP weights from converted Qwen 3.5 VLM checkpoints (#642)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "9112faeeb023286bb15a3980922295167cc0c5c1",
+      "subject": "Synchronize cross-SIMD WHT reads before shared-memory writes (#650)",
+      "status": "skipped",
+      "reason": "TurboQuantKernels.swift is absent from retained package; local ParoQuant rotation already has threadgroup barriers."
+    },
+    {
+      "revision": "7e4024e52bb9edc6f5b92e9370c50a9140f5e322",
+      "subject": "NemotronH: MoE keys are optional, so dense checkpoints load (#635)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "1830ae4f3fbeabff69850cbf906c62a12ea825af",
+      "subject": "Declare the fused GDN projection as compile state so it frees with the model (#631)",
+      "status": "skipped",
+      "reason": "Upstream fused GDN/CompiledTrace storage is absent locally, so its tape-constant leak does not apply."
+    },
+    {
+      "revision": "6e0a0b2813099983da067530b43d3f2a7aa48dd2",
+      "subject": "Synchronize Metal before checking cached buffer memory (#667)",
+      "status": "skipped",
+      "reason": "Upstream TokenIteratorClearCacheTests fixture is absent; retained memory recovery and new per-chunk clearing tested separately."
+    },
+    {
+      "revision": "9afc3b55f75a0d41a3d0c11330b9df6a036d24e4",
+      "subject": "Recommend upToNextMinor in installation instructions (#668)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "55db72131169e2af11ba86eac202aeb654a7ab1a",
+      "subject": "Reduce Qwen3 reranking memory by projecting final tokens only (#621)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "5e46681b2adcef2db158e7b949aeae3896778e23",
+      "subject": "Fix Jina reranker cosine scoring precision (#651) (#666)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "c07010e541a84cdb16e05719caa0efca537642da",
+      "subject": "Make reranker cancellation test deterministic (#669)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "6d84ef6507f92fdc80c490e00acbe5023c6231bf",
+      "subject": "Introduce component-aware checkpoint loading (#679)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "282c2f505a8b42b76b37e192dcc61a4ddaec8d5c",
+      "subject": "Report KV cache memory in KVCacheStatus (#639)",
+      "status": "skipped",
+      "reason": "Defer generation/observability API expansion; retain app-owned inspection, tools and stable-prefix contracts."
+    },
+    {
+      "revision": "0754e10d1fa78de3efacf4ff17b08b43ed271d65",
+      "subject": "Fix Gemma tool calls losing nested object and array arguments to raw strings (#626)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "ecd8e88f8cbcab1c5e4ecad4958a8de6ab96d976",
+      "subject": "Add generation observability (#640)",
+      "status": "skipped",
+      "reason": "Defer generation/observability API expansion; retain app-owned inspection, tools and stable-prefix contracts."
+    },
+    {
+      "revision": "4ea4225a4fba99f5856232dfcdf2c959614cda3e",
+      "subject": "\ud83d\udc1e Tokenizer: Flush held text when streaming generation ends (#670)",
+      "status": "skipped",
+      "reason": "Defer: upstream generation-end handler contract differs; retain Build290 Unicode detokenization and local stop/cancellation handling."
+    },
+    {
+      "revision": "22157fc397b59acfb03e91c370bcbf2cfb10970e",
+      "subject": "Fix GLM4MoELite quantized KV cache attention (#671)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "a1f575d5d4ccac550fac774129e7bf65e114cbd5",
+      "subject": "perf(tools): scan only the chunk for a collecting call's end tag (#625)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "38d14938da9cd58fc1e693229ba8a03813f3e147",
+      "subject": "MLXEmbedders: use bidirectional attention in EmbeddingGemma (#654)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "c6ca658d77effad681987ce12d5b79ddd37cf8a9",
+      "subject": "Split hidden states from logit projection for causal LMs (#672)",
+      "status": "partial",
+      "reason": "Take hidden-state/project-logit capability for Qwen3; causal reranker implementation is absent locally."
+    },
+    {
+      "revision": "8531a0f1217a7e9d4eafd57dd97d44a4a8feecf3",
+      "subject": "Conform Qwen3VL to PreparedInputSplitting (#627)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "0ebbdbddbc8f5b9688a5368e9d2a1cb51540d6af",
+      "subject": "Parse GLM-4-0414 markerless tool calls (#491) (#623)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "c408452839dd5f42d59b1c5c7e8c2d100b9e0b97",
+      "subject": "Fix the eps in the gated delta net q/k L2 norm (#633)",
+      "status": "taken",
+      "reason": "Correct q/k L2 epsilon in text, MoE (shared layer), Qwen3-Next and VLM without changing checkpoint rollback."
+    },
+    {
+      "revision": "7a9b7e66fe839d248a2fc00e244dd04ea1aa384d",
+      "subject": "Let a ChatSession fork its cache into a new conversation (#641)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "e9c8500042ed9ec8991db4b5990765baf03f56f9",
+      "subject": "Fix Qwen reasoning history reconstruction (#663)",
+      "status": "skipped",
+      "reason": "Defer reasoning provenance: upstream assistant ledger/conventions APIs differ; retain local executor fix and app-owned stable transcript checkpoints."
+    },
+    {
+      "revision": "3615fe461c7c8c5ff90c40c70ca30e8b46399727",
+      "subject": "Reduce unused vocabulary projections during Qwen prefill (#614)",
+      "status": "taken",
+      "reason": "Add final-logit capability and aligned quantized vocabulary tiles for Qwen3 and Qwen35 text/VLM; preserve full MTP rows."
+    },
+    {
+      "revision": "a86ee6a7ec81803fdc76376ea63e0d9b3c581f53",
+      "subject": "scripted Tokenizer (#680)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "91a9565cace9626fd87ba8f221b1efa8bda01ad9",
+      "subject": "MLXEmbedders: build the README example mask from text lengths (#685)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "34a3fd2b666f93c49d564f81fa92b67510a59d04",
+      "subject": "Reuse Gemma4 softcap fusion for text inference (#675)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "7eb77efa4e8fb56183b905904d122e66ebdb422e",
+      "subject": "Add compiled decode for Qwen3.5 VLM models (#662)",
+      "status": "skipped",
+      "reason": "Defer: compiled VLM requires upstream CompiledTrace/fused text pipeline absent from this fork; needs lifecycle and physical parity validation."
+    },
+    {
+      "revision": "964580058b5260d58202d1057fed90d7ce75185c",
+      "subject": "Load model components on demand, starting with MuseGlimmer's vision encoder (#580)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "0de8927590da04d748cfab61292d3eb5e03dbdad",
+      "subject": "Generation: honor suppress_tokens and mask multimodal placeholder tokens (#412)",
+      "status": "skipped",
+      "reason": "Defer suppress-token/generation-component redesign pending target-only sampler and MTP processor parity checks."
+    },
+    {
+      "revision": "f3da8683e4ad64f19e18831b7297196384d48b20",
+      "subject": "Report the reused cache prefix before prefill (#644)",
+      "status": "skipped",
+      "reason": "Retain app cache diagnostics/stable-prefix ledger; upstream PrefillParameters reused-prefix reporting requires new generation contracts."
+    },
+    {
+      "revision": "67638ff12ebc7c423f4c5925b592cd116e23b04c",
+      "subject": "fix tests on main after PR merges (#690)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "648693c6fcb9ec84405112b6d2fec384eae582b8",
+      "subject": "Complete VLM processor TODOs (#301)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "028a828efa1801ca6d40dfdca82fa501059dbf1f",
+      "subject": "Add EmbeddingGemma 2 full support (#684)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "4cc55045125335a245f74ab1d817e9d261a7e85a",
+      "subject": "Add Qwen 3.8 support for text, VLM, and MTP speculative decoding (#545)",
+      "status": "skipped",
+      "reason": "Defer native qwen3_8 aliases/dynamic layer_types and component loading; selected owner models use retained qwen3_5 APIs and local sparse/dense MTP heads."
+    },
+    {
+      "revision": "c53d7d480147684f42dac9d959f648dc35f021d0",
+      "subject": "Fix the two tests failing on main (#696)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "3f793783281b79fa007c34c6005fa954368f24db",
+      "subject": "Allow tokenizers to provide streaming detokenizers (#619)",
+      "status": "skipped",
+      "reason": "Defer streaming tokenizer factory: upstream routing/collector abstractions are absent; preserve local Unicode detokenizer."
+    },
+    {
+      "revision": "d16ba5a3e639c79f959f75ee2804b9007aff8c68",
+      "subject": "Log diagnostics only when diagnostic log is enabled (#693)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "ce42414f85055eebfa459c493debe5e3dd3228ab",
+      "subject": "Throw MLX errors raised on the loader's threads (#698)",
+      "status": "skipped",
+      "reason": "Deferred upstream concurrent component loader thread error propagation; local loader remains sequential under withError."
+    },
+    {
+      "revision": "12d935f9f2f157ba0eae835a06f4046f31769df3",
+      "subject": "Fix exact prefix rewinds in rotating KV caches (#622)",
+      "status": "skipped",
+      "reason": "Defer rewind reserve: expands rotating metadata/storage and speculative trim contracts; retain N8 transactional rollback and validated legacy disk layout."
+    },
+    {
+      "revision": "77f4e0319afcbb988acdadd8150d819283a69f4a",
+      "subject": "Drop the attention mask from text-only VLM prompts (#700)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "8ec6a2c62172bc61eb7ddd6111c1610aa03a42b3",
+      "subject": "Omit empty text from message content parts (#699)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "6e338e5df49424fc0db7c6d58184d622f92ed18a",
+      "subject": "Support for scripted models (tests) (#701)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "1dc19efada4ab863a4d69b5c5a54909524150575",
+      "subject": "fix(fusion): Preserve scaled NVFP4 projections (#705)",
+      "status": "skipped",
+      "reason": "Upstream fused NVFP4 projection machinery is absent locally; do not add another weight/fusion path in this sync."
+    },
+    {
+      "revision": "11b2eda947183c8a37564d8ee9e673f3425b7471",
+      "subject": "Add Mellum 2.1 support (#697)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "48114eedf3c3d4a682a6b1d644cc5af5c2945d10",
+      "subject": "Read transformers 5 keys in LFM2-VL configs (#695)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "bb0d5b048f02e14dbf8f2d7bb1a20911a295470a",
+      "subject": "fix loratrain for tiny prompts (#683)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "d02948b99305fa74def75a2d7853013e1bb972c3",
+      "subject": "Generate JSON properties in the schema's declared order (#718)",
+      "status": "skipped",
+      "reason": "Defer generation/observability API expansion; retain app-owned inspection, tools and stable-prefix contracts."
+    },
+    {
+      "revision": "649f431b17d4adf93a9a69812cb0835a288ee7cb",
+      "subject": "update for new TF32 comparison issues (#721)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "5ae2635baa0d9535b5ff57f2686756240092f0e2",
+      "subject": "switch to MLXLogger (#702)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "260ada0293caba8db85343c214d1f1853e4e42ff",
+      "subject": "add ScriptedLogitsModel (#719)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "0ea446535e1112a76eb7b72619aaf262150ef336",
+      "subject": "\ud83d\udc1e MLXVLM: Fix Qwen3VL attention masks after cache rotation (#706)",
+      "status": "skipped",
+      "reason": "Defer model-specific Qwen3VL retained-window rewrite with its warm-vision tests; common cache-list helper fixed here."
+    },
+    {
+      "revision": "db2e7bf48ec054a7dd6f2419ed24fbda285fc922",
+      "subject": "Expose request-scoped generation observations in ChatSession (#714)",
+      "status": "skipped",
+      "reason": "Defer generation/observability API expansion; retain app-owned inspection, tools and stable-prefix contracts."
+    },
+    {
+      "revision": "991266ad300f47a3b9f21e62ff5bdb679215e758",
+      "subject": "Clear the MLX buffer cache after each prefill chunk (#710)",
+      "status": "partial",
+      "reason": "Clear unused buffer cache in retained shared LLM and Qwen35 VLM chunk drivers; upstream PrefillParameters API is absent."
+    },
+    {
+      "revision": "efcedcd4cd245eb03b65050a6bd2c103d7252d42",
+      "subject": "Gemma 4 VLM: expose hidden states for a prepared input (#730)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "3d066d3a0ffdc7e70c476a3d31488ea62dfdd0ac",
+      "subject": "mlx-swift 0.33.0 (#720)",
+      "status": "taken",
+      "reason": "Use vendored mlx-swift 0.33.0; retained local Swift package paths and syntax pins are unchanged."
+    },
+    {
+      "revision": "39b92df3fb8aece825ae57687d8851b06da0d5cf",
+      "subject": "Read Gemma 3 RoPE scaling from rope_parameters (#723)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "c358ceac06507a63f318b68ef904e590edb703eb",
+      "subject": "Throw when Bert id2label keys share an integer id (#736)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "c3d3afe47dbbe437c7ba8dc7202b22acf00e6d7a",
+      "subject": "FastVLM: Keep image sentinels out of the repetition-penalty history (#735)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "72a4673efec2d673dc8e443c22ad4f2ca650586e",
+      "subject": "Fix attention masks sized from the absolute cache offset (#728)",
+      "status": "partial",
+      "reason": "Take cache-list mask delegation to retained rows; defer unrelated Gemma/embedder and upstream Qwen3VL changes."
+    },
+    {
+      "revision": "cf9b7e9431c8c666faed0572b2fdb07904a7443a",
+      "subject": "Prefill over a quantized KV cache through the fused SDPA kernel (#703)",
+      "status": "taken",
+      "reason": "Route supported quantized prefill shapes through dequantized fused SDPA; preserve grouped masks and unequal value dimensions."
+    },
+    {
+      "revision": "ef36109bffc022085fc10a3207371d1224c0d7f7",
+      "subject": "Add reasoning streaming events and support Gemma 4 channels (#563)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "691a19a49af16a557f4cae9dbf4ef9484027511f",
+      "subject": "Support Nemotron 3.5 (Lightning, Bolt, Super) text models (#712)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "f5b0677f6b52b81d068871611cfcb82d1e7a0005",
+      "subject": "Expose Qwen 3.5 text geometry read-only (#737)",
+      "status": "skipped",
+      "reason": "Upstream MTP drafter geometry is not used by local HybridMTPModel head path; retain its existing validated configuration."
+    },
+    {
+      "revision": "c2f10736eeee5c9f71dd022d517b69eb3a4d90f7",
+      "subject": "Add GrammarConstraint.freshMatcher() (#732)",
+      "status": "skipped",
+      "reason": "Defer generation/observability API expansion; retain app-owned inspection, tools and stable-prefix contracts."
+    },
+    {
+      "revision": "411d8e76c5e7e86281de7acf4934312903496a0c",
+      "subject": "Feed the sampled token before its fast-forward tokens (#731)",
+      "status": "skipped",
+      "reason": "No upstream fast-forward protocol locally; existing samplers notify didSample exactly once before local prompt-lookup continuation."
+    },
+    {
+      "revision": "71cc028e3733d37e7990f1e0befb8e14936c58a7",
+      "subject": "MLXFoundationModels: let MLXLanguageModel set the prefill step size (#745)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "52e6001f4a5301467373952e937424826d1794eb",
+      "subject": "Report model tensor buffer memory (#746)",
+      "status": "skipped",
+      "reason": "Defer generation/observability API expansion; retain app-owned inspection, tools and stable-prefix contracts."
+    },
+    {
+      "revision": "128f49f1db38ea7b949f2ebb60967def8b76f58e",
+      "subject": "Use the MLXFast gated delta kernel where mlx core supports it (#740)",
+      "status": "taken",
+      "reason": "Use supported MLXFast GDN shapes with FP32 q/k decay workaround; retain masked and arbitrary-dimension fallback."
+    },
+    {
+      "revision": "35bd2c998aa518c9087781ea85c6690c1cae9ad9",
+      "subject": "Add MiniCPM5 Tool Call Parser (#637)",
+      "status": "skipped",
+      "reason": "Defer upstream component/session API migration; preserve retained loader, cache, cancellation and local Agent behavior."
+    },
+    {
+      "revision": "c611a3f0e973e06478bc41ddf8a2fe6c6c964a7e",
+      "subject": "integration tests to run using xcode 27 (now that it is released) (#743)",
+      "status": "skipped",
+      "reason": "Skipped upstream tooling/docs/test infrastructure for APIs not adopted in the retained package."
+    },
+    {
+      "revision": "bb36fc38e5e765c5817e7c834aba088c1887a1b2",
+      "subject": "EmbeddingGemma 2: soft tokens for every row of a batch (#729)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "b8d4935ab152169ac8cb0da5414b51447e78efb1",
+      "subject": "Show the response schema to the model during guided generation (#715)",
+      "status": "skipped",
+      "reason": "Defer generation/observability API expansion; retain app-owned inspection, tools and stable-prefix contracts."
+    },
+    {
+      "revision": "2775ddde93ab320c85d75f97ee653d4b5a9f59b3",
+      "subject": "RotatingKVCache: keep the pinned prefix visible in multi-token masks (#747)",
+      "status": "taken",
+      "reason": "Keep pinned prefix visible in multi-token default-window masks, retaining local live-row and disk validation rules."
+    },
+    {
+      "revision": "eccf77424ef058a7267a1837e280f2fb191562a1",
+      "subject": "Fix EmbeddingGemma 2 image orientation and batch text embeddings (#692)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "ffe7647b08b451302f43edadddca719e91f4bd2d",
+      "subject": "Add resumable Qwen MTP speculative decoding to ChatSession (#581)",
+      "status": "skipped",
+      "reason": "Retain N6/N7/N8/N9 fast transactional Agent MTP; upstream resumable MTP uses different shared-KV/session contracts."
+    },
+    {
+      "revision": "327d92d3a7b08a2bd25bd11bb3cb28e7ed2ed75f",
+      "subject": "Put images before text in GLM-OCR prompts (#765)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "2fdad9ea16f763688897182b7db3f581b47d5808",
+      "subject": "Keep Nemotron-H Mamba activations in the input dtype (#754)",
+      "status": "skipped",
+      "reason": "Skipped unrelated model family/processor work; outside this Qwen/engine sync."
+    },
+    {
+      "revision": "37424a526e9211c64ac431e283f82c1d8c9e1d79",
+      "subject": "Stop image prompts from running VLM language models in float32 (#766)",
+      "status": "partial",
+      "reason": "Port all four model dtype fixes. Qwen2/Qwen2.5 VLM fixtures prove FP16 and BF16 K/V stay in the checkpoint dtype through image prefill and decode. Qwen3.5 and Qwen3VL already cast rotary and vision activations."
+    },
+    {
+      "revision": "4ab267996c83a1ae60789850cddfe646043cc36d",
+      "subject": "MLXVLM Qwen35: apply YaRN from rope_parameters on the VLM rotary (#761)",
+      "status": "taken",
+      "reason": "Use HF YaRN frequencies and attention scaling for Qwen3.5 VLM while retaining the local M-RoPE interleaving."
+    },
+    {
+      "revision": "ec4c966a663895cd052a9c58d06a1e6f3d96d01b",
+      "subject": "Batch greedy MTP verification into one GPU readback per round (#724)",
+      "status": "partial",
+      "reason": "Materialize target and draft IDs together; the retained verifier already batches stateless sampling and uses its own stateful processor replay and transactional commit."
+    },
+    {
+      "revision": "bf5a5d43849722cde34bce495b06db95121ba7ec",
+      "subject": "Declare measured budget transitions for Muse Glimmer and Qwen3.5 (#734)",
+      "status": "skipped",
+      "reason": "Restore the previously supported app closing sequence across Qwen models; the upstream measurement does not establish parity for every local Qwen3.5 checkpoint."
+    },
+    {
+      "revision": "f0d615017f3f5117df2d0c435a02836404b2e690",
+      "subject": "fix: render null tool-call arguments in chat history (#780)",
+      "status": "taken",
+      "reason": "Convert null to boxed Optional.none recursively in template arguments, preserving NSNull for JSON and runtime tool dispatch."
+    }
+  ],
+  "integratedUpstreamFiles": {
+    "c408452:Libraries/MLXLLM/Models/Qwen35.swift": "5c465bf50f6d51b10fed527ae810710c7680ca4d24668fee4231f720eb2943f3",
+    "c408452:Libraries/MLXLLM/Models/Qwen3Next.swift": "e53ff66006563eeea66420913d6ca7d288702de4f9412c2f3364a3dbe82a704c",
+    "c408452:Libraries/MLXVLM/Models/Qwen35.swift": "49f5164b10b627d92e1d639580fccdbfdb4583d42870e0c6604335643bef017e",
+    "c408452:Tests/MLXLMTests/GatedDeltaQKNormTests.swift": "e9e2ce1960e153c28271ba2c39d3278eb4f62db5eff0c52a6fd18cee06af77b3",
+    "128f49f:Libraries/MLXLMCommon/GatedDelta.swift": "2d0233b7a3a455547db289457653f543ee9286dc98ae5c0579e617e5f4c36891",
+    "128f49f:Tests/MLXLMTests/EvalTests.swift": "76b19cdae614452bcca260c7b0f1473500e8836feecd1092b143bdcc5f2c9d0b",
+    "128f49f:Tests/MLXLMTests/GatedDeltaTests.swift": "b6af9c851fac6e771a3e6fd917a314da9c8f7ee64fe077c704a62d50218caa35",
+    "cf9b7e9:Libraries/MLXLMCommon/AttentionUtils.swift": "14ed7b12816ed83cb68c4c0f10c56d0f32c03ed780afc1a5dde6023a527247c3",
+    "cf9b7e9:Tests/MLXLMTests/KVCacheTests.swift": "728f512598cc769ab975ee700dfff599570edfd0bc396d8412739b125f97bd4c",
+    "72a4673:Libraries/MLXEmbedders/Models/Qwen3.swift": "f9c7af5835b07e7cbea38578cb01010ce0058bf7306c38ec2f71c4726709e08d",
+    "72a4673:Libraries/MLXLLM/Models/Gemma2.swift": "4c4fd887ea9176733d31ebe4ae20469af0cd530c165571e75f6ce5fea9d8c9d8",
+    "72a4673:Libraries/MLXLMCommon/KVCache.swift": "035f2ed54a63b95f4d01d2e7bbb2fad61929376e128f827c73e9c2d238d6c416",
+    "72a4673:Libraries/MLXVLM/Models/Qwen35.swift": "763a2caa1ca8012e5736edb1a95749f7ff2d495b0f9ec1717bd2928440e0c3d3",
+    "72a4673:Libraries/MLXVLM/Models/Qwen3VLMoE.swift": "5773f71ecd344cf5b5bbeb3efe4817a1e7efa0e7585a74e70a282df394732335",
+    "72a4673:Tests/MLXLMTests/Gemma2Tests.swift": "4f80c430de4f03c92612a319e2db83e754b384d2f127b4c3240e82db158f1abf",
+    "72a4673:Tests/MLXLMTests/KVCacheTests.swift": "354b8ff76c2cba70ce1d36a21ca071197b44bc4bfb7c8ee2496dab013d96dcaf",
+    "72a4673:Tests/MLXLMTests/Qwen35ContinuationTests.swift": "f37951bb485afc577bfc1927c169474b87c5c5f32405522f360acbef80a9c3a1",
+    "72a4673:Tests/MLXLMTests/Qwen3EmbedderMaskTests.swift": "55fa0fa686a5b4cc4e4eb8259f73e943fc746481ca30be5483dfa0e8d384b419",
+    "72a4673:Tests/MLXLMTests/Qwen3VLMoEContinuationTests.swift": "619473c1ef62499658b85e7d69d87ca2be5952ed29a1988458433f0af4dd71a9",
+    "2775ddd:Libraries/MLXLMCommon/KVCache.swift": "691963a785ca508faec760916760d2d8abffde6921f39749298c796b4a78d9a9",
+    "2775ddd:Tests/MLXLMTests/RotatingKVCacheKeepMaskTests.swift": "312ee724613fb9a5a2191eb171284dfc8f1f488bf5cf9eb3dd4fe9dc1dd99ec5",
+    "991266a:Libraries/MLXLMCommon/LanguageModel.swift": "1d2220c44030509a2649df0a65a22fac6bf462aab25c6ea5e431750aee4718d5",
+    "991266a:Libraries/MLXLMCommon/PrefillParameters.swift": "69ed5f88e9e791fa6c8828142b672e95d62357ed77cdb85384a0f55b57446403",
+    "991266a:Tests/MLXLMTests/PrefillClearCacheTests.swift": "80dff9eec0a7d809b05038b1912d30b587fa6982b92867948ef6fa80c4b13b48",
+    "3615fe4:Libraries/MLXLLM/Models/Qwen3.swift": "c055892ac6a1c636f7645e768bfe7df141c754dfa35845a35a40512f4b2852fa",
+    "3615fe4:Libraries/MLXLLM/Models/Qwen35.swift": "3aad4dd39104d4878659051477f811a80cb4a9cda7efb99e885c84c1eabbecfb",
+    "3615fe4:Libraries/MLXLMCommon/Evaluate.swift": "03eaa745a4d3d080baae0fb03f0d756aef5728e160bc4233d79c1323039c0ed5",
+    "3615fe4:Libraries/MLXLMCommon/LanguageModel.swift": "8b3f0592a8a1afc9848787c9092a97a99e8ab941f144fc56c48179e7aee95f5d",
+    "3615fe4:Libraries/MLXLMCommon/QuantizedVocabularyProjection.swift": "90f5e0149ef88eef773a45f3d5c97edf9f5602614cc203993061ebc24a100cd6",
+    "3615fe4:Libraries/MLXVLM/Models/Qwen35.swift": "7e0ff934ed39a11993bdb1ae77b35fab858d0e8f9d125e339d63866c0a9dcb69",
+    "3615fe4:Tests/MLXLMTests/Qwen35PrefillLogitsTests.swift": "e22ba1059724f02e7cbdb68ed88f0f5343caa19f5c331b3648a4c1dfefcc8a0f",
+    "3615fe4:Tests/MLXLMTests/Qwen3PrefillLogitsTests.swift": "edaba0efaa6a82a9225524c8524c2841636b0c05d5d3e0bb714cbed2e41bd3ca",
+    "c6ca658:Libraries/MLXLLM/Models/Qwen3.swift": "8ecf65d44396cf26e116f05687f9a8abb86be5c2086200db2f682f1ba4c9f397",
+    "c6ca658:Libraries/MLXLMCommon/LanguageModel.swift": "3fbc821bcc5c31ba630d48619fb706c88da29e5feae19ed4b9b66aba030da349",
+    "c6ca658:Libraries/MLXLMCommon/Reranker.swift": "3197265cdf3cf4a8c68a6a29b9ffd8cf4546628c6d2a2da75db1baa523103fcc",
+    "c6ca658:Tests/MLXLMTests/RerankerTests.swift": "d81a7cb6324d1d4420f167f077b8dc7a7d3c12a832eed58669dea1a5bd0381b4",
+    "37424a5:Libraries/MLXVLM/Models/FastVLM.swift": "e24cf7b71a31ed3439a194ec18f40e785c5becea98d1eacd9cbdc6c7cf0c86bf",
+    "37424a5:Libraries/MLXVLM/Models/Mistral3.swift": "75c77fe5ff3264b0f668d9848b7db8520cd8bd2cce42b575cadaaff63a1aa14c",
+    "37424a5:Libraries/MLXVLM/Models/Qwen25VL.swift": "9a45ba06a34967e6606b5cd7c8a786b42a3a5fc948a55b11363d1226fd3d7668",
+    "37424a5:Libraries/MLXVLM/Models/Qwen2VL.swift": "977ca1d1000655dfd11fa3401d177059526ec3c03d361ddf21dbbd16d990515d",
+    "4ab2679:Libraries/MLXVLM/Models/Qwen35.swift": "d551f2549824e77c2523a17cf706a128c237c94ae3633c4d18f0f1942dbd1471",
+    "4ab2679:Tests/MLXLMTests/Qwen35VLMYarnTests.swift": "1752c57eb3216ad33106ab405cea30724fde28b7db7b92e3203b13d0326dbca2",
+    "ec4c966:Libraries/MLXLMCommon/MTPSpeculativeTokenIterator.swift": "14f87f2ab62ee7ebbdf7dac8824ad1d4e7191a73faeadc30a55cd4d444cdcdc0",
+    "f0d6150:Libraries/MLXLMCommon/Tool/ToolCall.swift": "beaa461fe5c169129a5915f2be9c37b9a4db57c045e03a49c601174a06ae8753",
+    "f0d6150:Libraries/MLXLMCommon/Tool/Value.swift": "24e90b29ec15b16ac8b06bf50d410de1b62b7d825ee18ef92496e6d9dbf7205b",
+    "f0d6150:Tests/MLXLMTests/ToolCallIdTests.swift": "5de5e632924f92c4a9410b66a89c06e4bf2d8e65101b429359a422b29df55569",
+    "37424a5:Tests/MLXLMTests/Qwen25VLContinuationTests.swift": "b80610877d849738427c9e982d6b0919b2a3c768803f039969e7fe38a975f314",
+    "ca661dc:Tests/MLXLMTests/Qwen3VLContinuationTests.swift": "a48c661d81939e4b25529a3573ee2f4a8d1b2a9c0904f9c33317e862f0f66822"
+  }
+}

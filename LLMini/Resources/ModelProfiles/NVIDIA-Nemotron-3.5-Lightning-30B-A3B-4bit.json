@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "2d4bdc543efd8ccd68fccbf1231b1d1216ab2a0482229ea5638d448127973b27",
+      "modelType": "nemotron_h"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/main/README.md",
+      "lines": [
+        {
+          "number": 59,
+          "text": "| **Recommended Sampling** | Temperature 1.0, Top_P 0.95 |"
+        }
+      ]
+    }
+  ],
+  "codingSampling": {},
+  "generalSampling": {}
+}

@@ -1,0 +1,229 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      only_testing:
+        description: "Optional space-separated -only-testing selectors, e.g. LLMiniTests/DesignAccessibilityTests"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 180
+    env:
+      # Match the local toolchain (Xcode 27.0, macOS 27.0 SDK): SwiftUI and
+      # AppKit behaviour follows the linked SDK. Xcode 26.6 cannot compile
+      # MLXLMCommon/ChatSession.swift (region-based isolation checker bug).
+      XCODE_VERSION: "27.0"
+      # Upstream research ZIPs are LFS pointers, unused by OpenComputerUseKit.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: lfs.fetchexclude
+      GIT_CONFIG_VALUE_0: "docs/references/**"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: |
+          echo "Image default: $(xcode-select -p)"
+          # Bundle names are aliases (Xcode_27.2.0.app may resolve to
+          # Xcode_27.2_beta_2.app), so match the reported version and skip
+          # resolved beta bundles. Release build numbers may end in a letter
+          # (27A266a), so the build number cannot tell them apart.
+          xcode=""
+          version=""
+          for app in /Applications/Xcode*.app; do
+            real="$(cd "$app" && pwd -P)"
+            info="$(DEVELOPER_DIR="$real/Contents/Developer" xcodebuild -version 2>/dev/null)" || continue
+            candidate="$(awk '/^Xcode /{print $2}' <<<"$info")"
+            build="$(awk '/^Build version /{print $3}' <<<"$info")"
+            echo "$app -> $real: Xcode $candidate ($build)"
+            [[ "$candidate" == "$XCODE_VERSION" || "$candidate" == "$XCODE_VERSION".* ]] || continue
+            [[ "$real" == *[Bb]eta* ]] && continue
+            if [[ -z "$version" || "$(printf '%s\n' "$version" "$candidate" | sort -V | tail -n 1)" != "$version" ]]; then
+              xcode="$real"
+              version="$candidate"
+            fi
+          done
+          if [[ -z "$xcode" ]]; then
+            echo "::error::No released Xcode $XCODE_VERSION installed on this runner"
+            exit 1
+          fi
+          echo "Selected: $xcode (Xcode $version)"
+          sudo xcode-select -s "$xcode"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Install Metal Toolchain
+        run: |
+          # MLX compiles .metal sources; Xcode 26+ ships the Metal
+          # toolchain as a separately downloaded component.
+          xcodebuild -showComponent MetalToolchain || true
+          if ! xcrun metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcodebuild -showComponent MetalToolchain || true
+          fi
+          xcrun metal --version
+
+      - name: Install build tools
+        run: |
+          # The Privacy Guard build phase scans sources with ripgrep.
+          command -v rg >/dev/null 2>&1 || brew install ripgrep
+          rg --version
+
+      - name: Report toolchain
+        run: |
+          sysctl -n hw.ncpu hw.memsize
+          xcodebuild -version
+          swift --version
+
+      - name: Run macOS tests
+        env:
+          ONLY_TESTING: ${{ inputs.only_testing }}
+        run: |
+          set -o pipefail
+          RESULT_BUNDLE_PATH="$RUNNER_TEMP/LLMiniTests.xcresult"
+          selection=()
+          read -r -a selectors <<<"$ONLY_TESTING"
+          for selector in "${selectors[@]}"; do selection+=("-only-testing:$selector"); done
+          # These tests fail or stop responding on GitHub's smallest hosted
+          # runner (3 cores, 7 GB of memory, no display): they need a display,
+          # more memory, or several threads at once within a few seconds. They
+          # pass on a Mac with a display and 32 GB. They are left out on hosted
+          # runners only; any other runner runs them.
+          hosted_runner_cannot_run=(
+            LLMiniTests/Build290ReviewPerformanceTests/testP1CPresentationRootsBoundWorkersAndJoinInvalidatedVolumeReads
+            LLMiniTests/ContextInspectionTests/testRuntimeTileUsesSmallCanonicalAgentContextWhenPassStatisticsAreUnavailable
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonAFailureStillReleasesBeforeBAndIncompleteIsNotCompleted
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonCancellationJoinsEachLoadingBoundaryBeforeIdle
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonFollowupsDoNotReuseCombinedSummaryAcrossPersistedCompactionBoundary
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonFollowupsRestoreEachSidesOwnPersistedAssistantHistory
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonImmediateStopAndFinalSaveFailureNeverPublishCompleted
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonSequentialWithoutDualBudgetFreezesInputAndChosenSettings
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonStopAtEachSideJoinsAndRetainsCompletedPrefix
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonStopThisAnswerDuringLoadJoinsBeforeNextModel
+            LLMiniTests/ManagedModelEngineBoundaryTests/testBuild293ComparisonStopThisAnswerJoinsAndContinuesNextSide
+            LLMiniTests/ManagedModelEngineBoundaryTests/testZ1FailedAndCancelledManagedLoadsReleaseTheirReservation
+            LLMiniTests/PhysicalAgentCodingBenchmarkTests/testBuild293FixtureRunnerDrainsLargeOutputAndJoinsTimeoutCancellationAndUnrelatedSibling
+            LLMiniTests/PortraitWindowLayoutTests/testScheduleSheetAlignsTheNativeControls
+            LLMiniTests/Q10AgentTimelineTests/testCreatedFileChipRemainsReadableInCompactAndWideTranscript
+            LLMiniTests/Q10AgentTimelineTests/testUnavailableModelHasNoCapabilityBadgeAndAvailableModelKeepsIt
+            LLMiniTests/ScheduledQueuePreparationTests/testActualUpdateLeaseJoinsTwoControllerLanesAndSchedulerBeforeRelease
+            LLMiniTests/ScheduledQueuePreparationTests/testCancelledActualUpdateLeaseJoinsAllLanesAndSchedulerThenRestoresAdmission
+            LLMiniTests/ToolResultLayoutTests/testPlanFeedSevenHundredPassRunOpensAndScrolls
+          )
+          # Hosted runners differ in speed several times over. On a slow one a
+          # timing-sensitive test can fail once and a test can stop responding,
+          # so a failed test is run again (up to three times in all) and a test
+          # that runs longer than ten minutes is stopped and counted as failed.
+          hosted_runner_options=()
+          if [[ "${RUNNER_ENVIRONMENT:-}" == "github-hosted" ]]; then
+            for test in "${hosted_runner_cannot_run[@]}"; do selection+=("-skip-testing:$test"); done
+            hosted_runner_options=(
+              -retry-tests-on-failure
+              -test-iterations 3
+              -test-timeouts-enabled YES
+              -default-test-execution-time-allowance 600
+              -maximum-test-execution-time-allowance 600
+            )
+          fi
+          # Computer Use tests capture the test host's sealed signature, so
+          # sign ad-hoc instead of disabling signing. Ad-hoc code has no Team
+          # ID; without hardened runtime it can load the embedded frameworks.
+          # Serial execution matches scripts/test.py.
+          # Build products stay under the checkout's ignored .local folder, as
+          # in local builds: a test host keeps its context evidence in the
+          # nearest .local above its bundle and has no fallback elsewhere
+          # (ContextEvidenceArchive.directory), so a build outside .local
+          # fails every test that erases a chat with "unavailable".
+          xcodebuild test \
+            -project LLMini.xcodeproj \
+            -scheme LLMini \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$GITHUB_WORKSPACE/.local/DerivedData" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -resultBundlePath "$RESULT_BUNDLE_PATH" \
+            -parallel-testing-enabled NO \
+            "${selection[@]}" \
+            ${hosted_runner_options[@]+"${hosted_runner_options[@]}"} \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -skipPackageUpdates \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            DEVELOPMENT_TEAM= \
+            ENABLE_HARDENED_RUNTIME=NO
+
+      - name: Check evaluation and publication tooling
+        run: |
+          python3 scripts/test-evaluation-table.py
+          python3 scripts/test-uninstall-inventory.py
+          scripts/privacy-guard.sh
+
+      - name: Print xcresult failure details
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          RESULT_BUNDLE_PATH="$RUNNER_TEMP/LLMiniTests.xcresult"
+          if [[ ! -d "$RESULT_BUNDLE_PATH" ]]; then
+            echo "::warning::xcodebuild did not produce an xcresult bundle"
+            exit 0
+          fi
+
+          print_xcresult_section() {
+            local title="$1"
+            shift
+            echo "::group::$title"
+            if ! "$@"; then
+              echo "This xcresult section is unavailable."
+            fi
+            echo "::endgroup::"
+          }
+
+          # The full tree lists every test (~150k log lines); print only
+          # failed cases with their messages, then the summary last.
+          print_failed_tests() {
+            xcrun xcresulttool get test-results tests \
+              --path "$RESULT_BUNDLE_PATH" > "$RUNNER_TEMP/test-tree.json" || return 1
+            python3 - "$RUNNER_TEMP/test-tree.json" <<'PY'
+          import json
+          import sys
+
+          def walk(node, suite):
+              kind = node.get("nodeType")
+              if kind == "Test Case" and node.get("result") == "Failed":
+                  print(f"FAILED {suite}/{node.get('name')}")
+                  for child in node.get("children", []):
+                      if child.get("nodeType") == "Failure Message":
+                          print(f"    {child.get('name')}")
+              name = node.get("name", suite) if kind == "Test Suite" else suite
+              for child in node.get("children", []):
+                  walk(child, name)
+
+          with open(sys.argv[1]) as tree:
+              for root in json.load(tree).get("testNodes", []):
+                  walk(root, "")
+          PY
+          }
+
+          print_xcresult_section "Failed tests and failure messages" print_failed_tests
+
+          print_xcresult_section \
+            "Test failure summary and assertions" \
+            xcrun xcresulttool get test-results summary \
+              --path "$RESULT_BUNDLE_PATH"

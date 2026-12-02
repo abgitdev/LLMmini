@@ -1,0 +1,34 @@
+{
+  "upstream": "https://github.com/QwenLM/open-computer-use",
+  "revision": "f238d1bc85b53bd785d2618d4fbb5d2402207c7a",
+  "upstreamFiles": {
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/AccessibilitySnapshot.swift": "e44650cfd7a210385e272ba12fe2e042d2aee5cb5398f1ade8f4352d8353116e",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/AppDiscovery.swift": "d680daedbea6e22632bc95363f8637eece90501bb598db90a55e46bb330ef0d0",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/ComputerUseService.swift": "a93636a2548e1c2ef03972192e2d60b7e1d0ec551cb4a90100548ad4485f83a6",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/ComputerUseToolDispatcher.swift": "79215808aa94cf2763600fb476612ec4e0e50c31790b0c9b06567e69bd31a9e1",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/CursorMotionModel.swift": "dac9bb072f331f0e51f63846133d2dc3b0135f4fb56f001e58edd88b2bf58ad6",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/Errors.swift": "1e3188f31ae9a9efd683b831fb2653ca58117649db7ff698658eb85738cf712c",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/FixtureBridge.swift": "1fe3b881862e22d8a37889a09d3497ef48b8c3b372e3ada069336b0d6e697305",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/InputSimulation.swift": "e217d8453e98a25d82e04eb402476e07828473d0cf0e197fcb2493c74459e09e",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/KeyMapping.swift": "e73e8680ceb066d67d8fed73ca7d0a7d2205941df7b24e8512ed150d3c666673",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/MCPServer.swift": "9b5fdfef1e3a1aeda73c619279dc7095fe11f09582d09373b9e82c82cb7d44ed",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/OpenComputerUseCLI.swift": "3f3aa2a79a2c3c893bc9d0c45e3ee19a86bb6a798bae7655fc0104ba6c1cfdc2",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/OpenComputerUseVersion.swift": "1982e721a2b16acadbb170fcf2817464375f9534e784648af09546387d991172",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/Permissions.swift": "ec370ca4b08456826046126b870d204d71110e5b69dff2afc530f197f6faad9d",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/SoftwareCursorGlyphRenderer.swift": "4718741802facf354e556c5bbe29c0f5d4b2f6040a8c2cda40890862d7ea5d86",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/SoftwareCursorOverlay.swift": "74af91ed025e3dca4bed49d935d9d20cb396f11b02d5f4e526084c3708c20b53",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/ToolDefinitions.swift": "37cdf32b97d507a93d8fbb9e24224e2a0fde5fa42f8011dcf12d78194bd2da68",
+    "packages/OpenComputerUseKit/Sources/OpenComputerUseKit/ToolResult.swift": "cba476399f7f6516f30c507b99c258df10a01b16e342f941e42a967b5c43d5c6",
+    "packages/OpenComputerUseKit/Tests/OpenComputerUseKitTests/OpenComputerUseKitTests.swift": "59d25a6af1122d9f3ca762a0f63d243cf8420ded8b13aa96a964deb9f99d467d",
+    "Package.swift": "c97dfa714a9d3790d4342fd09b3b82c96ed5794e0f3105f132d7915d50794676",
+    "LICENSE": "0fdb775e00e6fdde23984b4f1184cd13c34135caac1e714ad489141c239704bc",
+    "docs/references/codex-computer-use-reverse-engineering/assets/extracted-2026-04-19/official-software-cursor-window-252.png": "a85784a3f438da110c42b509b0b27b90d47b85812274a9d329f3f27b9bd8965f"
+  },
+  "localChanges": {
+    "Package.swift": "Retain only the app-used library and its original tests; omit unrelated upstream executables and experiments. Add macOS Release-only source prefix maps.",
+    "Sources/OpenComputerUseKit/SoftwareCursorGlyphRenderer.swift": "Preserve the main-bundle override, then load the exact pinned reference image from the package bundle. Keep the original physical-source fallback in Debug only, so Release does not embed #filePath or depend on the build checkout. Cursor drawing and geometry are unchanged.",
+    "Sources/OpenComputerUseKit/Resources/official-software-cursor-window-252.png": "Retain the exact upstream 252x252 reference image as a package resource so the original source-tree image lookup is portable after distribution.",
+    "Sources/OpenComputerUseKit/AccessibilitySnapshot.swift": "SnapshotBuilder.build takes the Accessibility trust check as a parameter instead of reading PermissionDiagnostics itself, so the host app answers through its single permission client. Snapshot contents are unchanged.",
+    "Sources/OpenComputerUseKit/ComputerUseService.swift": "The initializer accepts an Accessibility trust check (default: the original PermissionDiagnostics check) and passes it to SnapshotBuilder. Tool behaviour is unchanged."
+  }
+}

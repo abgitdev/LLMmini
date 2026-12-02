@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "Ornith-1.5-9B-uncensored-MLX-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "7ddc5bb8c3057edaa0a3337c1721312a8f3d28ad587b77dd6ac075876929d95d",
+      "modelType": "qwen3_5"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/ressl/Ornith-1.5-9B-uncensored-MLX-4bit/blob/main/README.md",
+      "localCard": "README.md",
+      "lines": [
+        {
+          "number": 59,
+          "text": "- The multimodal vision tower of the base model is not wired into these MLX builds (text only)."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,537 @@
+{
+  "LLMini/ViewModels/PersonalModelEvaluation.swift": {
+    "lineSHA256": {
+      "email": [
+        "9a16dc160e7d8126a2b1de15c7c700fdbe9e970e2d9315e84ce579942d9dd40a"
+      ]
+    },
+    "reason": "Synthetic example.invalid Git identity used in evaluation; false positive."
+  },
+  "LLMiniTests/AppUpdateTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "b39ece0397c333e239b347165deb1ba2c51535dde76df324536526c7d35727c4"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/ComputerAppBackendTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "d7d9bda8dab2da5ac031b06748569975bfaf121c49ccb73009af4cc769d411aa"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/GitAutomationTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "6d69bd5521913a8f7ace2135fe5247319c82ebcb954dd92207ebe01d81bc3ec7",
+        "c64c2a1ef79fff285804f38f0d7bcbd0fb6adbf0255fe4eb82742b9874c93d82"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/PhysicalAgentCodingBenchmarkTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "159e37e4ac044691694ba7134996c5a7694c528e00f97ec9cfdde4a64d959662"
+      ],
+      "volume-name": [
+        "e05ade0bff930247be13ed7442e7b74532515b4ff9dc1ac483941dd03bf0f7e7"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/PhysicalCodingUIAcceptanceTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "a1643feb9aecb6dfb2b5f55d31122b803c09b9984e3a3ebe6d9b2e17dabcf2c9"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/PhysicalMediaUIContinuityAcceptanceTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "998ca0d70fee822b4f3bc4c8c1be3b6914dc7052c762260f6e02cc975daa4789"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/PhysicalModelCodingWorkflowTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "a1643feb9aecb6dfb2b5f55d31122b803c09b9984e3a3ebe6d9b2e17dabcf2c9"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/PhysicalNativeAppCreationTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "8513635256a40b450963a9ba213f0f2b65fdf2f1f8e855788c721bac14ae3a15"
+      ],
+      "volume-name": [
+        "044fff6993ba0e090c4565028280d068267e03f1fd9dfd19427c43390192596d",
+        "3ffeee637bf1e6b46db912b1979c2ef886e4dde0dbebb7c1422644be8dc29fcc"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/RuntimeCoordinatorTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "e36781ca28725c07afb94bd5ac541ea0af991429e10f3d31ce11dd35cd888f4b"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/TerminalRuntimeTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "13122936f6b212fef3eb011dbaec68b82598d8a0b5acc9dfbd9d9130ee0439e3",
+        "5e9ffd12399692715a6a329fbe17376ce4daecbf7a79af30d16ff5bac980c00d"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/WorkspacePathPolicyTests.swift": {
+    "lineSHA256": {
+      "volume-name": [
+        "b285180dd69cf54884426edf8d43d012c3f854f5748dc71460e9fb5367f151a3"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/WorkspacePolishUIAcceptanceTests.swift": {
+    "lineSHA256": {
+      "volume-name": [
+        "a1a11750ec823899fd48712290a68fda51e082816ccc931254d1e69048271929"
+      ]
+    },
+    "reason": "Test fixture: example.invalid/example.com address or generic model/fixture/system volume path; no known owner identity."
+  },
+  "LLMiniTests/WorkspaceSkillRuntimeTests.swift": {
+    "lineSHA256": {},
+    "reason": "Synthetic private-key header and dummy tokens in redaction test; no real key material.",
+    "syntheticKeyFileSHA256": "b1a441b4d1ec779de9b7e429399a266b21351c0d0e43d25544e1599e5c85167d"
+  },
+  "Packages/LocalMLXLM/.github/workflows/pull_request.yml": {
+    "lineSHA256": {
+      "home-path": [
+        "daa0e0afca4afaac186dd7064ef05add6ccaf21337cdabee36c9d68b41bd66ae"
+      ]
+    },
+    "reason": "Upstream CI runner path and/or public Swift signing contact; no owner data."
+  },
+  "Packages/LocalMLXLM/CODE_OF_CONDUCT.md": {
+    "lineSHA256": {
+      "email": [
+        "7b78b7c8523cf4fe8274429cac857dddb2de562ea4656af31cc63bf1923c9b2d"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/LocalMLXLM/Tests/MLXLMTests/ToolTests.swift": {
+    "lineSHA256": {
+      "email": [
+        "0ede30759c84ad0c46777c4cde98d01f80b4267a60120ac39fed8e193ab1c3c2",
+        "b02bbec47819996473d598f6924f6f21372fcc7a481e1c21af3a79a4a03ecce6"
+      ]
+    },
+    "reason": "Upstream test fixture uses example.com email; no owner data."
+  },
+  "Packages/SwiftTerm/CODE_OF_CONDUCT.md": {
+    "lineSHA256": {
+      "email": [
+        "05b6bd2d1c88fbf7207e8e55349868674f3ca2f32ea0111d61a214c5e2a7114a"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/SwiftTerm/Makefile": {
+    "lineSHA256": {
+      "home-path": [
+        "8f85ff1dd80721372dacb98435f27d95215cb720cca31c8c703d96c6441aa1a6"
+      ]
+    },
+    "reason": "Upstream author or CI path; not owner identity. Review portability and whether to retain upstream context."
+  },
+  "Packages/SwiftTerm/SECURITY.md": {
+    "lineSHA256": {
+      "email": [
+        "dbc7f58704876eef3facdaf630778039027f27b3c8c58e1a4738a8666613bee2"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/SwiftTerm/Sources/CaptureOutput/main.swift": {
+    "lineSHA256": {
+      "home-path": [
+        "5a6a49ac28e40bc17df837ac90a70c564c15cd4ffcb18a3e6ba5435441434897",
+        "7f1fb19f4e345f9e7ec087dbe34d09cf35ecbb882b1b767eac14fd35c550a45e",
+        "e659204f4cd1920b41ae7883534fce53ea0697436f7b2e3dbd0d37dec13659ba"
+      ]
+    },
+    "reason": "Upstream author or CI path; not owner identity. Review portability and whether to retain upstream context."
+  },
+  "Packages/SwiftTerm/Sources/SwiftTerm/Buffer.swift": {
+    "lineSHA256": {
+      "home-path": [
+        "6bf0987372b001fcda1c5a03f449c8d2d361a79720baaa1ecddd8c0201a2ceaa"
+      ]
+    },
+    "reason": "Upstream author or CI path; not owner identity. Review portability and whether to retain upstream context."
+  },
+  "Packages/SwiftTerm/TerminalApp/MacTerminal.xcodeproj/project.pbxproj": {
+    "lineSHA256": {
+      "signing-team": [
+        "c7553bf1099617e8fcbf6a445583704a9da43af5bca622c5161a75c7784291f3"
+      ]
+    },
+    "reason": "Upstream SwiftTerm signing team identifier; not a private key. Review whether to keep upstream example signing configuration."
+  },
+  "Packages/SwiftTerm/TerminalApp/MacTerminal/ViewController.swift": {
+    "lineSHA256": {
+      "home-path": [
+        "e01fa7b13619c1aa17558109ca44748da69aea8f698a2de54c7a85b463ea6c4a"
+      ]
+    },
+    "reason": "Upstream author or CI path; not owner identity. Review portability and whether to retain upstream context."
+  },
+  "Packages/SwiftTerm/TerminalApp/iOSTerminal.xcodeproj/project.pbxproj": {
+    "lineSHA256": {
+      "signing-team": [
+        "c7553bf1099617e8fcbf6a445583704a9da43af5bca622c5161a75c7784291f3"
+      ]
+    },
+    "reason": "Upstream SwiftTerm signing team identifier; not a private key. Review whether to keep upstream example signing configuration."
+  },
+  "Packages/SwiftTerm/Tests/SwiftTermTests/FuzzerTests.swift": {
+    "lineSHA256": {
+      "home-path": [
+        "1153401e44fc6413c03a998bea8066691cdefafed97eb616f5e5db876fff8f43",
+        "aeaae75b4b38a9ecf7240ecfd81db5f490e5baec9eb6f37fa19da1e195b9d50b"
+      ]
+    },
+    "reason": "Upstream author or CI path; not owner identity. Review portability and whether to retain upstream context."
+  },
+  "Packages/SwiftTerm/Tests/SwiftTermTests/PerformanceTest.swift": {
+    "lineSHA256": {
+      "home-path": [
+        "686a244690a067fab4f94badb1f58890c97eb454dac6bee87fba90ba49894087"
+      ]
+    },
+    "reason": "Upstream author or CI path; not owner identity. Review portability and whether to retain upstream context."
+  },
+  "Packages/mlx-swift/.github/workflows/pull_request.yml": {
+    "lineSHA256": {
+      "email": [
+        "dd27bc97b0d93e27291f39e1702804858f568abc75a9ab2fb021f19d413cf91f"
+      ],
+      "home-path": [
+        "daa0e0afca4afaac186dd7064ef05add6ccaf21337cdabee36c9d68b41bd66ae"
+      ]
+    },
+    "reason": "Upstream CI runner path and/or public Swift signing contact; no owner data."
+  },
+  "Packages/mlx-swift/CODE_OF_CONDUCT.md": {
+    "lineSHA256": {
+      "email": [
+        "7b78b7c8523cf4fe8274429cac857dddb2de562ea4656af31cc63bf1923c9b2d"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/fmt/README.md": {
+    "lineSHA256": {
+      "email": [
+        "a4316186387b6ea733375674a266c61d5ad2b40427cfe399359112a134b52aac"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/fmt/support/docopt.py": {
+    "lineSHA256": {
+      "email": [
+        "1e271c7c58c6dccd204a845cb004335186356be8e2dd27870fda203ba04cc1e9"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/fmt/support/mkdocs": {
+    "lineSHA256": {
+      "email": [
+        "bc14c3f644a9644f5efae588e209af0c16a52e169fc7f254f508a8649e68b1a8"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/fmt/support/release.py": {
+    "lineSHA256": {
+      "email": [
+        "3dfe75cfe3c5807e19a6afe2cd7e6d334973106febb547703c9ab0d480729371"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/fmt/test/gtest/gtest/gtest.h": {
+    "lineSHA256": {
+      "email": [
+        "8918b4d069ac7aae6baa6eca36ce2ac5488edf1778c28f3c0ea98454a5b8b129",
+        "bac30420d9c5212ce5a5cde173fc3a3f092d2fa8a7566485c05f8d0feceafd25",
+        "e6c8f5cef98b74e47ac3a42635f381f6a72c20ca3251869c8b56e52c88c60e99"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/json/include/nlohmann/detail/output/serializer.hpp": {
+    "lineSHA256": {
+      "email": [
+        "1c9e54bef7926aae81c5df97f479339dd27464331399c52e1edd35aa002e6306",
+        "391198088eca9051b00a1b1f7c6ff441730cf5c77649723e0942c66babd5f88d"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/json/include/nlohmann/thirdparty/hedley/hedley.hpp": {
+    "lineSHA256": {
+      "email": [
+        "c1e324b749b443fb036eba8c63628b5f3a3a36f663e99d71492b1025315843d9",
+        "f30f18a396670eda9bf2cc916d33515451cac50142d7624e3f9287854506271c"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/json/single_include/nlohmann/json.hpp": {
+    "lineSHA256": {
+      "email": [
+        "1c9e54bef7926aae81c5df97f479339dd27464331399c52e1edd35aa002e6306",
+        "391198088eca9051b00a1b1f7c6ff441730cf5c77649723e0942c66babd5f88d",
+        "c1e324b749b443fb036eba8c63628b5f3a3a36f663e99d71492b1025315843d9",
+        "f30f18a396670eda9bf2cc916d33515451cac50142d7624e3f9287854506271c"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/mlx-c/CODE_OF_CONDUCT.md": {
+    "lineSHA256": {
+      "email": [
+        "7b78b7c8523cf4fe8274429cac857dddb2de562ea4656af31cc63bf1923c9b2d"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/mlx/docs/src/install.rst": {
+    "lineSHA256": {
+      "email": [
+        "ba71203e90a643ffc44cdc02f9780b025db81a9126fba45c096bd3848ae24461"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/Source/Cmlx/mlx/setup.py": {
+    "lineSHA256": {
+      "email": [
+        "c1ef508f10a244a9010c2129304092838f07a399c03910ebd76c085db26e4017"
+      ]
+    },
+    "reason": "Upstream public attribution / project contact or git SSH address; not a credential or owner identity."
+  },
+  "Packages/mlx-swift/tools/integration-coverage-report.md": {
+    "lineSHA256": {
+      "home-path": [
+        "fd19fc172d1a46bcd27d7432ff18a108f81bce4ce0f906bf673e37d260a476fa"
+      ]
+    },
+    "reason": "Upstream author or CI path; not owner identity. Review portability and whether to retain upstream context."
+  },
+  "README.md": {
+    "lineSHA256": {},
+    "reason": "Public-facing documentation. Automated unconditional flag is stale as a privacy finding; links to docs/RELEASE.md, so resolve that policy decision."
+  },
+  "THIRD_PARTY_NOTICES.md": {
+    "lineSHA256": {
+      "email": [
+        "078e8f5980ed334c8cace8edc56de6c2cc5ad289a04799b2ba06e66340a65ce1",
+        "121bc68063796d560c1f2cd4f2641ed45d29aabc70fcb46bdaf0463fc5d1d1db",
+        "17fa7a237660e9a8ec1ab06ebea4b9c26b8b243da4db06ffbae7a549830a79d4",
+        "18f978a4d0730d1c37ef795a542f46286508be73cc5af357bdb2ae874eb91f9e",
+        "191a3c07bf3295c9eccacd268199176d7fbc0535032817d5832a1fc06d4c4414",
+        "24b5a9b2ecbdaf183398850f490c64ea8da3968417a3930a63f463bca1646ce2",
+        "2a331a7031b2a63c890961a3fa3ebf995e09101815c46f3cae549b153ecfb6cf",
+        "2cdfb032b327494ef8fb075799d2ff62d9e6608fa4cae7e95e0d258fe65eb1d3",
+        "2f5e3061fcda513fef73a55a22af7d9f59941b0d05c2f9791fbd4ded2c78d88c",
+        "35d6dc711160bf88ab3999301bdc531db92c824af078ead92b32dac73f5176ea",
+        "3794d7182a0afe9e92d4835577e6b60ec4f518fad58ecad8019a2a9c97ab3d74",
+        "39fa71330e3926c4ae1a16d97697aa4770a6701041cda07ca4d7d2a36d391b78",
+        "4168e92101a984e5ce741e287daee942cfa9d6d5696c3f01185c38cee2ce28a7",
+        "4203f38f030f74cc30c35e61af68b7d4f8ec9fbbc1f5ad8f0826fd50e6916ae2",
+        "433bac7b6413069ef4e18b0d4583c2a32b774e7202a195bc23697b1244a6abdf",
+        "434778b39df78429cd970d68030fbe873de635c65d795d84435fdce51f24bdbc",
+        "4693f16d405a8016c61118da2d9009513507bf58a7a600909b019a99dadb0634",
+        "4fd8f22daf2a4c4c5e156157ae022b0aaa6dd5f7ba9bba85cda778085a0bdc58",
+        "590319d8d1ebbebcec65ac33684486cb2b9af0dce3efb81557f3cc6d7d6cd828",
+        "5d0bfb918b14f0fc30d96804c17101045ebd2bc94b8db2f47b8069756792a339",
+        "5ff4d479f808280ff775bf07003b3e448b71e1b36fe3c27c8c36fae04eefc1ea",
+        "5ffff5139e0d27191865a095b1c21903db7f22238d5f36795d6aade89441bf26",
+        "610f1be2b7e07de2cc5e159d3ca0a6c75aa71ae6b3ad9dcd10fa3c8ac087cd28",
+        "62570065ca4b6127035efe0813126fe1857ee57f6ce84e23141a3bb352704ed2",
+        "6ff1178ceca11382f5749e5967b14e762487058c2144e019256a76aa5a232081",
+        "7338ae31a08c3a9fbfae9593211e7d45aaa1ec3d40e18c06f3b9bb79d48c8093",
+        "74afb4c1d35aeafd9553353189b0e2189f5dd5f9442a117af0b42f417c85076d",
+        "751c8293e3454d02434da3a8734437726ae1036ce1db9b62dbd0a4a0960c73b9",
+        "7b6f97d76851c1626b2ec79b41b38f3845dae4f71e9d691ae4c17753d300d470",
+        "7d47a9f35b57437b30f9f70bddc2dd7df57398f045cc18b62e4b5fc0b79891e2",
+        "8138e511913a149251278e2fdd79baaf6f7d6da887db7be075330f8e88aebcba",
+        "8312ea75840956eddf80f7b148e39c93b1470730bb58c1ea8af63a0e8c950e54",
+        "886d9dffb0c188581d81f6b2a6e097f88fec1b072f37c26899adaa5869b7e362",
+        "8b37abb6c52ce79f3f825eea33c3c162d045f35b1596ac8ff47d07c4e0e5b6ad",
+        "8d33f993e30d6c0e65854c9bee16d248d466d1c371c61081a2e83b14626a2a82",
+        "8f36f5eee23cebea867a5290582a548949635399005c5e977bdcbff764cce9c7",
+        "91c49b06e13246a7c8a7fe7b664453a73b39cff78a97538782b5c84cfa65e936",
+        "99cf25fafd0c2d20130b066992c6a2a2dd857ea910865e7cd7a82013dbbf38c2",
+        "a034a06e495e9b18580dcae8b5f80ee83788bb0ccde87240d4294a1d76d47ce8",
+        "a55c90b33ca1d7cf6fc25745fe856831ebaaff826829b80a0bde7392c3505e8a",
+        "a650d083344c4716e811d959b923ce636c7b9c491a2d25821ea24fcd130c4846",
+        "a9e53ce1f0ba974f6d298c8ab21da798ace519ae9ecb5006d13cab1089c97674",
+        "ab01fb1447274d613e9aeac7ec17e18c43fd3d1c60047a1e3558ceb4fab5d9e4",
+        "b437797d5dde82f14f616b4f3b4780c11b794054b48d80934e8939e11d066392",
+        "b567882c16d0727a9ab06c911ecac8f769da430eb32a04ca63846df740dc69d5",
+        "bd3350f450e3134c8e11ce4eaed29e3a64d7a08ba7dcc0fec0ff4f64aaafd6ff",
+        "bd9ed52ea439de7c8379b17fee94ecc6134f9f51ea3f4f11ebfbf628a9e7425d",
+        "be21e2cfa04e375a3f359e650d5f2220c1eb3844d4dd6bc649f7e6423d1c9c37",
+        "bf9db5c5f489e1b205cb3bda16c3b592268ba40329c253e59656e1a5c0a9a153",
+        "c19ca4a05774b5a08d7185c687700ab7786af666a21569cbf501d7603ebb8f41",
+        "c1def5652de618591a28a4d6729cea9c33770e28a74133b051709a62d629fe39",
+        "c228305db336e89e828c5850ce529fddd9eaa72c6894b2e8f7da9e4ca96c0914",
+        "c54d5fd6012d8122458cc7ba95bddc9d0ed1772a755bd6fc91e02b21f7f0e9ba",
+        "cbf0b184c25b936291ade57f8565647bd231d72c983ac2c55e541b36baaaf035",
+        "cfe2a94c444208e86b679acef385d723cd689986c7d6c0d44fa628bf0ed5fd9a",
+        "d1711642742a833b6005942d30c3519a3090c196779319272e8a009b1feb8978",
+        "d8762e5a9a47a0efe311c813fc5bbfd94f295706c3ccc0b043664f878ad3e90a",
+        "e1d9fa9b945b2fc79ddff76f9c1d39d497f5ea632b9db17be9976027faf49d9e",
+        "e3e69b3d0c20dde40e7ad249e9067fbd1eeb087cbf64b472211484a6176db643",
+        "ee0ee7e4b5344d2dce2e449a4f2d8a74f901586fac638b204c06e17eba3cbd42",
+        "eedab4d360043b842827d895df4672e03a1c24ba4b3f91060ca80a60be147907",
+        "fb8eaf81ebfc26abd0719ad906eff1d71525cf4db33b2da43c4a661f2ce39093"
+      ]
+    },
+    "reason": "Upstream author emails / copyright attribution; retain notices; not owner data."
+  },
+  "Vendor/llama.framework/Versions/A/Headers/ggml-opt.h": {
+    "lineSHA256": {
+      "email": [
+        "007860bc25a588859709a416a4dd8039420038e3c5ca3c1f497369e28e991f34"
+      ]
+    },
+    "reason": "Upstream author emails / copyright attribution; retain notices; not owner data."
+  },
+  "Vendor/llama.framework/Versions/A/Headers/gguf.h": {
+    "lineSHA256": {
+      "email": [
+        "007860bc25a588859709a416a4dd8039420038e3c5ca3c1f497369e28e991f34"
+      ]
+    },
+    "reason": "Upstream author emails / copyright attribution; retain notices; not owner data."
+  },
+  "docs/RELEASE.md": {
+    "lineSHA256": {
+      "volume-name": [
+        "8051bee278e59ca084153139108d00b6f70750dcd05014493bc40aafa01ce224"
+      ]
+    },
+    "reason": "Release documentation; technical guidance, no owner marker found. Script marks all docs private; explicit export-policy disposition needed. README links to it."
+  },
+  "scripts/bootstrap-llama-framework.sh": {
+    "lineSHA256": {
+      "home-path": [
+        "a808a4a1ad572f1e4c07145c904e528b41baaf602e83f8920ae11b96dee5e685"
+      ]
+    },
+    "reason": "Privacy scanner pattern or system path exception; false positive."
+  },
+  "scripts/check-release-hygiene.py": {
+    "lineSHA256": {
+      "volume-name": [
+        "220a2d728f5d78505cfd44154240ae1b35d092c49806480e5b7ddc71389577e0"
+      ]
+    },
+    "reason": "Privacy scanner pattern or system path exception; false positive."
+  },
+  "scripts/publication-inventory.py": {
+    "lineSHA256": {
+      "home-path": [
+        "ece530a0255fe03f631de663d6bbed666c1e849142cb0636e2d91254f5782ee0"
+      ],
+      "volume-name": [
+        "885e50b77510ce49a459af736c5e4d508db88c18cd6aa588b7150ce6ce2f4ef8"
+      ]
+    },
+    "reason": "Privacy scanner pattern or system path exception; false positive."
+  },
+  "scripts/test-build-documentation.py": {
+    "lineSHA256": {
+      "email": [
+        "3c75b3ba07eae9c8a808fc7517dfe6876fbd0be9e03647e68aa8723087deee7f"
+      ]
+    },
+    "reason": "Synthetic privacy/signing/build test data; false positive."
+  },
+  "scripts/test-evaluation-table.py": {
+    "lineSHA256": {
+      "email": [
+        "5a95fcd86e06c0ca267facb8b70dca34357788ab26b5c8558d20e7fa7123581c"
+      ],
+      "home-path": [
+        "5a95fcd86e06c0ca267facb8b70dca34357788ab26b5c8558d20e7fa7123581c",
+        "b48212a265c0008292508dce03e27e7d6acc0e31262799d006bdcbc0a949d579"
+      ],
+      "volume-name": [
+        "3ddc8235c0f9812a575fffcd34ac32164bc1896af2bbe3c1a6a1eb7e15e8c74d"
+      ]
+    },
+    "reason": "Synthetic privacy/signing/build test data; false positive.",
+    "syntheticKeyFileSHA256": "1f60a6eace5f8a1e2cc9a5429da3f734a33979e6131ff8c44c44c3454b110dd0"
+  },
+  "scripts/test-release-hygiene.py": {
+    "lineSHA256": {
+      "home-path": [
+        "06c7b09a148c850e4d0afb0d376f6c2f0f202e6c1ba34690b01e34b07fe13b8c",
+        "756976aa3207e05ece80aa5431972114ad95a3e1cc281adb7ff83bdc37c1f573",
+        "7ebfb0026d9b7b351c2d387895d0068fac9c2983fa2383eef2c69663a0fda1b3",
+        "ce64c15b2cfebca3b67fc6b22f72fd95b8af4dbea66131ad016cbad09e6c33ac"
+      ],
+      "volume-name": [
+        "268cfb5b853f80ffdabcd6ceac05c345e281dc49573313137a71ce1043c4132a",
+        "67355c28d1a3de0fe6db976eca340ac126cc9aaa28cbd5020227ab154fdd2be7",
+        "7ebfb0026d9b7b351c2d387895d0068fac9c2983fa2383eef2c69663a0fda1b3",
+        "88828c29f988defcd6678322b85d5edf952238cede9445b529749733422b4bc2",
+        "94bd988ad91e7f485f5677d630e032bf3e55eff5878e16c2057d834e02236a60"
+      ]
+    },
+    "reason": "Synthetic privacy/signing/build test data; false positive."
+  },
+  "scripts/test-release-signing.py": {
+    "lineSHA256": {
+      "signing-team": [
+        "cacde10be21ec218ce75eb5bcade58805e4bff0ec988f350cabf24ea6d9ac18a"
+      ]
+    },
+    "reason": "Synthetic privacy/signing/build test data; false positive."
+  },
+  "LLMiniTests/AppUninstallTests.swift": {
+    "lineSHA256": {
+      "volume-name": [
+        "483fd3893dda859496db88aa8f4c94451b70cfc1c61911e293b0c2b93c4712d9",
+        "6737a7043c854198d9f3fea95067a09cfb304da1365bc8511fcb87198f043b28",
+        "7c8a589182c5d287fc3218f1d30ff44f6501d3d8420e32468e467acb78800457",
+        "87317323e891ef94240a0817c50cf83688d38496ed955f6aaa11e16d9d03ab76",
+        "a90986f80ea44476f1986cf2620a6a907c33c199b13a28862edc5c9252c201da",
+        "f49564fba014376ef092ef7cb8fb225738f1cca2ff831f115e5e3c1fac165490"
+      ]
+    },
+    "reason": "Synthetic volume paths for the uninstaller's refusal test and the sketch's example folders; false positive."
+  }
+}

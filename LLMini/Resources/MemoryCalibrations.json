@@ -1,0 +1,18 @@
+[
+  {
+    "version": 1,
+    "packageFingerprint": "52bb9f399dce00d207e561e72026fd49fdd2b733676b9e4f0d6f1d2a1e8dc720",
+    "environmentFingerprint": "9ead93ce7602c6d5a31b74c9d55cb5608466d0f33430022fa9fd18780fd895ef",
+    "templateSHA256": "a892cd0b0195599f283a8c706787520d9a6747640efb2f4dec4144b0abb62590",
+    "physicalBytes": 34359738368,
+    "completedContextTokens": 3780,
+    "loadAnywayContextTokens": 8192,
+    "completedPeakBytes": 23266885544,
+    "attemptedContextTokens": 8192,
+    "attemptedPeakLowerBoundBytes": 24182603688,
+    "requestedContextTokens": 32768,
+    "reserveBytes": 3435973836,
+    "sourceEvidenceSHA256": "e6446ee64aeba05130384460017e4da1a06f08cca58c0d42953ba07bc43b88a1",
+    "runtimeContentFingerprint": "c845870e48c4ae99729463a26a725d99994d2e26fce48f160d9a08a3f9128555"
+  }
+]

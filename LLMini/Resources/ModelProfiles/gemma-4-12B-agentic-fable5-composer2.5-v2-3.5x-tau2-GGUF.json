@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "gemma-4-12B-agentic-fable5-composer2.5-v2-3.5x-tau2-GGUF",
+  "matches": [
+    {
+      "file": "ggufMetadataPrefix",
+      "sha256": "908651be72aa1c0965823f49b08ac91f23e6ef1de9faac66527985d107b7f54d"
+    }
+  ]
+}

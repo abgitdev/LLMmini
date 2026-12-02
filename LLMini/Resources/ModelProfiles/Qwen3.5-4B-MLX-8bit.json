@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "Qwen3.5-4B-MLX-8bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "bf914114dbc055c4355acadea0304ee2cc86e9c1f3ddfe51677c524f22c9d132",
+      "modelType": "qwen3_5"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/README.md",
+      "lines": [
+        {
+          "number": 835,
+          "text": "> - Thinking mode for general tasks: `temperature=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=1.5, repetition_penalty=1.0`"
+        },
+        {
+          "number": 836,
+          "text": "> - Thinking mode for precise coding tasks (e.g. WebDev): `temperature=0.6, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0`"
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "temperature": 0.6,
+    "topP": 0.95,
+    "topK": 20,
+    "minP": 0.0,
+    "presencePenalty": 0.0,
+    "repetitionPenalty": 1.0
+  },
+  "generalSampling": {
+    "temperature": 1.0,
+    "topP": 0.95,
+    "topK": 20,
+    "minP": 0.0,
+    "presencePenalty": 1.5,
+    "repetitionPenalty": 1.0
+  }
+}

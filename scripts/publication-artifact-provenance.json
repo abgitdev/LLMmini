@@ -1,0 +1,51 @@
+{
+  "LLMiniTests/Fixtures/Build276Chats.store": {
+    "license": "MIT (repository LICENSE)",
+    "reason": "Synthetic SwiftData fixture, three chats and 15 synthetic messages.",
+    "sha256": "1b0a39c897023856649667588513b8e88dd26dd3b85ffa0dafe9fc25756fe8e0",
+    "source": "https://github.com/abgitdev/LLMmini",
+    "version": "Build276 migration fixture; recorded in repository snapshot 0e3666a4cd2b9d8cf07dbb05fbbc091cea4740b3"
+  },
+  "Packages/LocalMLXLM/Tests/MLXLMTests/Resources/1080p_30.mov": {
+    "license": "MIT (Packages/LocalMLXLM/LICENSE)",
+    "reason": "Upstream synthetic ffmpeg media; generation documented in adjacent README.",
+    "sha256": "7478ae862e108aa390debda54af199b2cc4a63e49bc59577013227814650bdac",
+    "source": "https://github.com/ml-explore/mlx-swift-lm/tree/65be34c64237c0b5da348169d3a9b59f37453fe2",
+    "version": "65be34c64237c0b5da348169d3a9b59f37453fe2"
+  },
+  "Packages/LocalMLXLM/Tests/MLXLMTests/Resources/audio_only.mov": {
+    "license": "MIT (Packages/LocalMLXLM/LICENSE)",
+    "reason": "Upstream synthetic ffmpeg media; generation documented in adjacent README.",
+    "sha256": "d7c66e51d8d7d30de7fda3ec0c442c4e7f8dc118f4d67ee65f5585e5492dddf0",
+    "source": "https://github.com/ml-explore/mlx-swift-lm/tree/65be34c64237c0b5da348169d3a9b59f37453fe2",
+    "version": "65be34c64237c0b5da348169d3a9b59f37453fe2"
+  },
+  "Packages/mlx-swift/Source/Cmlx/mlx-c/examples/arrays.safetensors": {
+    "license": "MIT (Packages/mlx-swift/Source/Cmlx/mlx-c/LICENSE)",
+    "reason": "Upstream example tensor; hash recorded in mlx-swift provenance.",
+    "sha256": "1c49999a455f5aa6fa47ab8ba292c4d2b710a0a6d5e1250ed76bc7deb98d30cc",
+    "source": "https://github.com/ml-explore/mlx-c/tree/ebc88f10caa1b625e6b581437a8dea6df8a70085",
+    "version": "ebc88f10caa1b625e6b581437a8dea6df8a70085"
+  },
+  "Packages/mlx-swift/xcode/default.profraw": {
+    "license": "MIT (Packages/mlx-swift/LICENSE)",
+    "reason": "Upstream coverage profile; hash recorded in mlx-swift provenance; metadata not independently verified.",
+    "sha256": "97a63da61518fdc096f3cfd2804d99a8d03b9e63006749c903be5ed0d4729ed8",
+    "source": "https://github.com/ml-explore/mlx-swift/tree/19601207e9a0de51e03ee6ec0c3c5f3784275075",
+    "version": "0.32.3 / 19601207e9a0de51e03ee6ec0c3c5f3784275075"
+  },
+  "Vendor/llama.framework/Versions/A/llama": {
+    "license": "MIT (THIRD_PARTY_NOTICES.md)",
+    "reason": "Locally built upstream library; binary metadata not independently verified.",
+    "sha256": "4ec180c4c88ad41eca79036a448b4050ba3cf1db66da0acdeb32fad5f0de5499",
+    "source": "https://github.com/ggml-org/llama.cpp/tree/9a278b02b83d476d7c9758c8c91e32392f896e66",
+    "version": "b12855; local build, see scripts/bootstrap-llama-framework.sh"
+  },
+  "docs/images/tour.gif": {
+    "license": "MIT (repository LICENSE)",
+    "reason": "Screen recording of LLMmini 1.0.0 for the README, 51 seconds, no sound; every frame was checked for personal text and the file carries no metadata.",
+    "sha256": "5c8b28b71a91c5b7732a7ec30f2d804202c48388d1631888c29b74edf5d6f094",
+    "source": "https://github.com/abgitdev/LLMmini",
+    "version": "README tour for LLMmini 1.0.0"
+  }
+}

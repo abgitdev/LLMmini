@@ -1,0 +1,116 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      # Match the local toolchain (Xcode 27.0, macOS 27.0 SDK): SwiftUI and
+      # AppKit behaviour follows the linked SDK. Xcode 26.6 cannot compile
+      # MLXLMCommon/ChatSession.swift (region-based isolation checker bug).
+      XCODE_VERSION: "27.0"
+      # Upstream research ZIPs are LFS pointers, unused by OpenComputerUseKit.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: lfs.fetchexclude
+      GIT_CONFIG_VALUE_0: "docs/references/**"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: |
+          echo "Image default: $(xcode-select -p)"
+          # Bundle names are aliases (Xcode_27.2.0.app may resolve to
+          # Xcode_27.2_beta_2.app), so match the reported version and skip
+          # resolved beta bundles. Release build numbers may end in a letter
+          # (27A266a), so the build number cannot tell them apart.
+          xcode=""
+          version=""
+          for app in /Applications/Xcode*.app; do
+            real="$(cd "$app" && pwd -P)"
+            info="$(DEVELOPER_DIR="$real/Contents/Developer" xcodebuild -version 2>/dev/null)" || continue
+            candidate="$(awk '/^Xcode /{print $2}' <<<"$info")"
+            build="$(awk '/^Build version /{print $3}' <<<"$info")"
+            echo "$app -> $real: Xcode $candidate ($build)"
+            [[ "$candidate" == "$XCODE_VERSION" || "$candidate" == "$XCODE_VERSION".* ]] || continue
+            [[ "$real" == *[Bb]eta* ]] && continue
+            if [[ -z "$version" || "$(printf '%s\n' "$version" "$candidate" | sort -V | tail -n 1)" != "$version" ]]; then
+              xcode="$real"
+              version="$candidate"
+            fi
+          done
+          if [[ -z "$xcode" ]]; then
+            echo "::error::No released Xcode $XCODE_VERSION installed on this runner"
+            exit 1
+          fi
+          echo "Selected: $xcode (Xcode $version)"
+          sudo xcode-select -s "$xcode"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Install Metal Toolchain
+        run: |
+          # MLX compiles .metal sources; Xcode 26+ ships the Metal
+          # toolchain as a separately downloaded component.
+          xcodebuild -showComponent MetalToolchain || true
+          if ! xcrun metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcodebuild -showComponent MetalToolchain || true
+          fi
+          xcrun metal --version
+
+      - name: Install build tools
+        run: |
+          # The Privacy Guard build phase scans sources with ripgrep.
+          command -v rg >/dev/null 2>&1 || brew install ripgrep
+          rg --version
+
+      - name: Report toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Build LLMmini
+        run: |
+          set -o pipefail
+          # The same settings as the test workflow's build: ad-hoc signing,
+          # products under the checkout's ignored .local folder.
+          xcodebuild build \
+            -project LLMini.xcodeproj \
+            -scheme LLMini \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$GITHUB_WORKSPACE/.local/DerivedData" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -skipPackageUpdates \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            DEVELOPMENT_TEAM= \
+            ENABLE_HARDENED_RUNTIME=NO
+
+      - name: Check the built app
+        run: |
+          app="$(find "$GITHUB_WORKSPACE/.local/DerivedData/Build/Products" -maxdepth 2 -name 'LLMmini.app' -print -quit)"
+          if [[ -z "$app" ]]; then
+            echo "::error::LLMmini.app was not built"
+            exit 1
+          fi
+          codesign --verify --deep --strict "$app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"

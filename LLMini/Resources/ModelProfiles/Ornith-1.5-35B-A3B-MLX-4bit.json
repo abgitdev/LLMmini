@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "Ornith-1.5-35B-A3B-MLX-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "fc27b922c3506e955271c68120be9079ad8bba7266c8086c02dfbb8c98723bd5",
+      "modelType": "qwen3_5_moe"
+    }
+  ]
+}

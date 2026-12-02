@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "Qwen3.8-27B-Uncensored-MLX-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "f238d3a11e8d96b4f688fd09c627879b9b87a067835c83cb7c1c102df7aa4fb0",
+      "modelType": "qwen3_5"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/README.md",
+      "lines": [
+        {
+          "number": 252,
+          "text": "> - Thinking Mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`"
+        },
+        {
+          "number": 259,
+          "text": "  - `xhigh` (default): for complex tasks demanding thorough analysis"
+        },
+        {
+          "number": 267,
+          "text": "> In multi-turn agentic tasks, lower reasoning effort does not always reduce overall task completion time. Although it may produce faster per-turn responses, it can also lead to insufficient analysis, more failures, and repeated retries, which may increase total latency and token consumption."
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "minP": 0.0,
+    "presencePenalty": 0.0,
+    "repetitionPenalty": 1.0
+  },
+  "generalSampling": {
+    "minP": 0.0,
+    "presencePenalty": 0.0,
+    "repetitionPenalty": 1.0
+  },
+  "agentReasoningLevel": "xhigh"
+}

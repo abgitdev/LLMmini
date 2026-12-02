@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "K2-Horizon-MoVA-36B-A4B-MLX-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "6cc0fa8d04e2feacbb7a885160b6b97c9b56df13531b85b3d2a153d830cba176",
+      "modelType": "k2_horizon_mova"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B/blob/main/README.md",
+      "lines": [
+        {
+          "number": 202,
+          "text": "1. **Reasoning effort: always `high`.** All reported results use high reasoning effort. Pass `{\"chat_template_kwargs\": {\"reasoning_effort\": \"high\"}}` on every request. `medium` and `low` effort settings are not recommended except for research on reasoning efforts."
+        },
+        {
+          "number": 203,
+          "text": "2. **Sampling parameters.** `temperature=1.0`, `top_p=0.95`."
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "temperature": 1.0,
+    "topP": 0.95
+  },
+  "generalSampling": {
+    "temperature": 1.0,
+    "topP": 0.95
+  },
+  "agentReasoningLevel": "high"
+}

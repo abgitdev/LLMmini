@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "Qwen3-Coder-30B-A3B-Instruct-4bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "8200545374776769bfd5ae4a30533990c96ca1cad625a9500194f46a8549fa13",
+      "modelType": "qwen3_moe"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/blob/main/README.md",
+      "lines": [
+        {
+          "number": 147,
+          "text": "   - We suggest using `temperature=0.7`, `top_p=0.8`, `top_k=20`, `repetition_penalty=1.05`."
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "temperature": 0.7,
+    "topP": 0.8,
+    "topK": 20,
+    "repetitionPenalty": 1.05
+  },
+  "generalSampling": {
+    "temperature": 0.7,
+    "topP": 0.8,
+    "topK": 20,
+    "repetitionPenalty": 1.05
+  }
+}

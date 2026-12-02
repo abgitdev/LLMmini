@@ -1,0 +1,315 @@
+name: LLMini
+configs:
+  Debug: debug
+  OptimizedTests: release
+  Release: release
+options:
+  bundleIdPrefix: io.github.abgitdev
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+  configs:
+    Release:
+      LLMINI_DERIVED_ROOT: "$(DERIVED_DATA_DIR)"
+      LLMINI_PACKAGE_ROOT: "$(LLMINI_DERIVED_ROOT)/SourcePackages"
+      LLMINI_CLANG_PATH_FLAGS: "-ffile-prefix-map=\"$(SRCROOT)=Project\" -ffile-prefix-map=\"$(LLMINI_DERIVED_ROOT)=Build\" -ffile-prefix-map=\"$(LLMINI_PACKAGE_ROOT)=Dependencies\" -ffile-compilation-dir=."
+      LLMINI_RELEASE_SWIFT_FLAGS: "-file-prefix-map \"$(SRCROOT)=Project\" -file-prefix-map \"$(LLMINI_DERIVED_ROOT)=Build\" -file-prefix-map \"$(LLMINI_PACKAGE_ROOT)=Dependencies\" -file-compilation-dir . -Xfrontend -prefix-serialized-debugging-options -enable-upcoming-feature ConciseMagicFile"
+      OTHER_CFLAGS: "$(inherited) $(LLMINI_CLANG_PATH_FLAGS)"
+      OTHER_CPLUSPLUSFLAGS: "$(inherited) $(LLMINI_CLANG_PATH_FLAGS)"
+      MTL_COMPILER_FLAGS: "$(inherited) $(LLMINI_CLANG_PATH_FLAGS)"
+      DEPLOYMENT_POSTPROCESSING: "YES"
+      STRIP_INSTALLED_PRODUCT: "YES"
+      STRIP_STYLE: "debugging"
+      COPY_PHASE_STRIP: "YES"
+
+packages:
+  mlx-swift-lm:
+    path: Packages/LocalMLXLM
+  LocalTokenizers:
+    path: Packages/LocalTokenizers
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    version: 0.9.20
+  SwiftTerm:
+    path: Packages/SwiftTerm
+  OpenComputerUse:
+    path: Packages/OpenComputerUse
+
+targets:
+  LLMini:
+    type: application
+    platform: macOS
+    productName: LLMmini
+    sources:
+      - path: LLMini
+        excludes:
+          - Resources/ExternalAdapters
+          - Resources/resolve-mcp.sh
+      - path: LLMini/Resources/resolve-mcp.sh
+        buildPhase: resources
+      - path: LLMini/Resources/ExternalAdapters
+        type: folder
+        buildPhase: resources
+      - path: LLMiniUpdateHelper/UpdateTransaction.swift
+      - path: LLMiniUpdateHelper/UninstallRemover.swift
+      - path: LLMiniUpdateHelper/UninstallNotice.swift
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+    dependencies:
+      # This executable is a build dependency, not a linked library. All Git
+      # and approved command runners locate it in Contents/MacOS at runtime.
+      - target: LLMiniGitSandboxHelper
+        link: false
+        embed: true
+        codeSign: false
+        removeHeaders: false
+        copy:
+          destination: executables
+      - target: LLMiniUpdateHelper
+        link: false
+        embed: true
+        codeSign: false
+        removeHeaders: false
+        copy:
+          destination: executables
+      - package: mlx-swift-lm
+        product: MLXLLM
+      - package: mlx-swift-lm
+        product: MLXVLM
+      - package: mlx-swift-lm
+        product: MLXLMCommon
+      - package: mlx-swift-lm
+        product: MLXEmbedders
+      - package: LocalTokenizers
+        product: Tokenizers
+      - package: ZIPFoundation
+        product: ZIPFoundation
+      - package: SwiftTerm
+        product: SwiftTerm
+      - package: OpenComputerUse
+        product: OpenComputerUseKit
+      - framework: Vendor/llama.framework
+        embed: true
+    preBuildScripts:
+      - name: Bundle Identity Guard
+        script: 'python3 "$SRCROOT/scripts/check-build-identity.py"'
+        basedOnDependencyAnalysis: false
+      - name: Source Identity
+        script: 'python3 "$SRCROOT/scripts/embed-source-identity.py"'
+        basedOnDependencyAnalysis: false
+      - name: Release Signing Guard
+        script: 'python3 "$SRCROOT/scripts/check-release-signing.py"'
+        basedOnDependencyAnalysis: false
+      - name: Privacy Guard
+        script: '"$SRCROOT/scripts/privacy-guard.sh"'
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini
+        PRODUCT_NAME: LLMmini
+        PRODUCT_MODULE_NAME: LLMini
+        LLMINI_APP_WARNINGS_AS_ERRORS: NO
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: "$(LLMINI_APP_WARNINGS_AS_ERRORS)"
+        GCC_TREAT_WARNINGS_AS_ERRORS: "$(LLMINI_APP_WARNINGS_AS_ERRORS)"
+        SWIFT_VERSION: "5.0"
+        OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature InferSendableFromCaptures $(LLMINI_RELEASE_SWIFT_FLAGS)"
+        SWIFT_STRICT_CONCURRENCY: complete
+        # Certificate-free local signing; no developer account or team is required.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: true
+        COMBINE_HIDPI_IMAGES: true
+        DEAD_CODE_STRIPPING: true
+        FRAMEWORK_SEARCH_PATHS: "$(PROJECT_DIR)/Vendor"
+      configs:
+        Debug:
+          LLMINI_DISPLAY_NAME: LLMmini Dev
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.dev
+          CODE_SIGN_ENTITLEMENTS: LLMini/LLMini-AdHoc.entitlements
+          ENABLE_APP_SANDBOX: false
+        OptimizedTests:
+          LLMINI_DISPLAY_NAME: LLMmini Dev
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.dev
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LLMINI_RELEASE_ACCEPTANCE"
+          ENABLE_TESTABILITY: true
+          CODE_SIGN_ENTITLEMENTS: LLMini/LLMini-AdHoc.entitlements
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: true
+          ENABLE_APP_SANDBOX: false
+        Release:
+          LLMINI_DISPLAY_NAME: LLMmini
+          LLMINI_RELEASE_ENTITLEMENTS: LLMini/LLMini-AdHoc.entitlements
+          CODE_SIGN_ENTITLEMENTS: "$(LLMINI_RELEASE_ENTITLEMENTS)"
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: false
+          ENABLE_APP_SANDBOX: false
+    info:
+      path: LLMini/Info.plist
+      properties:
+        LLMiniUpdateRepositoryOwner: abgitdev
+        LLMiniUpdateRepositoryName: LLMmini
+        LLMiniUpdatePublicKey: "$(LLMINI_UPDATE_PUBLIC_KEY)"
+        CFBundleDisplayName: "$(LLMINI_DISPLAY_NAME)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSMicrophoneUsageDescription: LLMmini listens only while the microphone button in the message field is on, and turns your speech into text on this Mac.
+        NSSpeechRecognitionUsageDescription: LLMmini turns your speech into text on this Mac when you use the microphone button in the message field.
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHighResolutionCapable: true
+  LLMiniGitSandboxHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - LLMiniGitSandboxHelper
+      - LLMini/Services/GitHelperProtocol.swift
+      - LLMini/Services/DarwinDirectoryEntry.swift
+      - LLMini/Services/ResourceCoalition.swift
+      - LLMini/Services/TerminalBackgroundProcesses.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.git-helper
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        SWIFT_VERSION: "5.0"
+        OTHER_SWIFT_FLAGS: "$(inherited) -DLLMINI_PROCESS_REAPER -enable-upcoming-feature InferSendableFromCaptures $(LLMINI_RELEASE_SWIFT_FLAGS)"
+        SWIFT_STRICT_CONCURRENCY: complete
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: true
+        GENERATE_INFOPLIST_FILE: true
+        CREATE_INFOPLIST_SECTION_IN_BINARY: true
+        SKIP_INSTALL: true
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.dev.git-helper
+          CODE_SIGN_ENTITLEMENTS: ""
+        OptimizedTests:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.dev.git-helper
+          CODE_SIGN_ENTITLEMENTS: ""
+        Release:
+          CODE_SIGN_ENTITLEMENTS: LLMiniGitSandboxHelper/LLMiniGitSandboxHelper.entitlements
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: false
+          SWIFT_COMPILATION_MODE: wholemodule
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+  LLMiniUpdateHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - LLMiniUpdateHelper
+      - LLMini/Services/DarwinDirectoryEntry.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.update-helper
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        SWIFT_VERSION: "5.0"
+        OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature InferSendableFromCaptures $(LLMINI_RELEASE_SWIFT_FLAGS)"
+        SWIFT_STRICT_CONCURRENCY: complete
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: true
+        GENERATE_INFOPLIST_FILE: true
+        CREATE_INFOPLIST_SECTION_IN_BINARY: true
+        SKIP_INSTALL: true
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.dev.update-helper
+          CODE_SIGN_ENTITLEMENTS: ""
+        OptimizedTests:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.dev.update-helper
+          CODE_SIGN_ENTITLEMENTS: ""
+        Release:
+          CODE_SIGN_ENTITLEMENTS: LLMiniUpdateHelper/LLMiniUpdateHelper.entitlements
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: false
+          SWIFT_COMPILATION_MODE: wholemodule
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+  LLMiniTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LLMiniTests
+        excludes: [Bench]
+    dependencies:
+      - target: LLMini
+      - package: ZIPFoundation
+        product: ZIPFoundation
+    preBuildScripts:
+      - name: Test Host Identity Guard
+        script: 'python3 "$SRCROOT/scripts/check-build-identity.py" --test-host'
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.dev.tests
+        PRODUCT_MODULE_NAME: LLMiniTests
+        SWIFT_VERSION: "5.0"
+        OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature InferSendableFromCaptures"
+        SWIFT_STRICT_CONCURRENCY: complete
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: LLMini
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LLMmini.app/Contents/MacOS/LLMmini"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        FRAMEWORK_SEARCH_PATHS: "$(PROJECT_DIR)/Vendor"
+
+  LLMiniReleaseTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - LLMiniReleaseTests
+    dependencies:
+      - target: LLMini
+    preBuildScripts:
+      - name: Test Host Identity Guard
+        script: 'python3 "$SRCROOT/scripts/check-build-identity.py" --test-host'
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.abgitdev.llmmini.dev.release-tests
+        PRODUCT_MODULE_NAME: LLMiniReleaseTests
+        SWIFT_VERSION: "5.0"
+        OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature InferSendableFromCaptures"
+        SWIFT_STRICT_CONCURRENCY: complete
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: LLMini
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LLMmini.app/Contents/MacOS/LLMmini"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        FRAMEWORK_SEARCH_PATHS: "$(PROJECT_DIR)/Vendor"
+
+schemes:
+  LLMiniReleaseAcceptance:
+    build:
+      targets:
+        LLMini: all
+    test:
+      config: OptimizedTests
+      targets:
+        - name: LLMiniReleaseTests
+          parallelizable: false
+      environmentVariables:
+        LLMINI_TEST_HOST: "1"
+    run:
+      config: OptimizedTests
+    profile:
+      config: OptimizedTests
+    analyze:
+      config: OptimizedTests
+    archive:
+      config: OptimizedTests
+  LLMini:
+    build:
+      targets:
+        LLMini: all
+    test:
+      targets:
+        - name: LLMiniTests
+          parallelizable: true
+      environmentVariables:
+        LLMINI_TEST_HOST: "1"
+    run:
+      config: Debug

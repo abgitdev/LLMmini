@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "Qwen3-8B-MLX-8bit",
+  "matches": [
+    {
+      "file": "config.json",
+      "sha256": "832ead741bde5416c55562ed5e11fc05ac3522d74eadb6b50a03bbf00172c624",
+      "modelType": "qwen3"
+    }
+  ],
+  "source": [
+    {
+      "cardURL": "https://huggingface.co/Qwen/Qwen3-8B/blob/main/README.md",
+      "lines": [
+        {
+          "number": 327,
+          "text": "   - For thinking mode (`enable_thinking=True`), use `Temperature=0.6`, `TopP=0.95`, `TopK=20`, and `MinP=0`. **DO NOT use greedy decoding**, as it can lead to performance degradation and endless repetitions."
+        }
+      ]
+    }
+  ],
+  "codingSampling": {
+    "temperature": 0.6,
+    "topP": 0.95,
+    "topK": 20,
+    "minP": 0.0
+  },
+  "generalSampling": {
+    "temperature": 0.6,
+    "topP": 0.95,
+    "topK": 20,
+    "minP": 0.0
+  }
+}
