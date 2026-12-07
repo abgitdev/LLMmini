@@ -3309,6 +3309,244 @@ extension ExternalMLXEngineTests {
 }
 
 final class ModelLoadAdmissionRegressionTests: XCTestCase {
+    /// Qwen4-35B-A3B's text geometry: 10 of 40 layers attend fully, with a
+    /// sparse-attention indexer; 30 Gated DeltaNet layers.
+    private static let qwen4TextConfiguration: [String: Any] = [
+        "model_type": "qwen4_moe_text", "num_hidden_layers": 40, "num_attention_heads": 16,
+        "num_key_value_heads": 2, "head_dim": 256, "hidden_size": 2048, "dtype": "bfloat16",
+        "layer_types": (0..<40).map { $0 % 4 == 3 ? "full_attention" : "linear_attention" },
+        "indexer_head_dim": 128, "indexer_kv_heads": 1, "indexer_n_heads": 4, "indexer_compress_ratio": 4,
+        "linear_num_key_heads": 16, "linear_num_value_heads": 32, "linear_key_head_dim": 128,
+        "linear_value_head_dim": 128, "linear_conv_kernel_dim": 4, "mamba_ssm_dtype": "float32",
+        "max_position_embeddings": 1_048_576]
+    /// Rows of the 16 n-gram heads (consecutive primes from 10,000,000).
+    private static let ngramRows = [10_000_019, 10_000_079, 10_000_103, 10_000_121, 10_000_139, 10_000_141,
+        10_000_169, 10_000_189, 10_000_223, 10_000_229, 10_000_247, 10_000_253, 10_000_261, 10_000_271,
+        10_000_303, 10_000_339]
+
+    /// A sparse, header-valid package of `totalBytes` whose first shard holds the
+    /// n-gram tables of `bits`-bit affine quantization (group 64, 128 dims).
+    private func qwen4Package(modelType: String = "qwen4_moe", bits: Int, totalBytes: Int64) async throws -> DiscoveredModel {
+        let root = TestFixtureDirectory.root.appendingPathComponent("Qwen4Memory-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let config: [String: Any] = ["model_type": modelType, "text_config": Self.qwen4TextConfiguration,
+            "vision_config": ["model_type": "qwen4_moe_vision", "depth": 27, "hidden_size": 1152, "num_heads": 16],
+            "quantization": ["group_size": 64, "bits": bits]]
+        try JSONSerialization.data(withJSONObject: config).write(to: root.appendingPathComponent("config.json"))
+        func header(_ tensors: [(String, String, [Int], Int)]) throws -> (Data, Int) {
+            var object: [String: Any] = [:], offset = 0
+            for (name, dtype, shape, bytes) in tensors {
+                object[name] = ["dtype": dtype, "shape": shape, "data_offsets": [offset, offset + bytes]]
+                offset += bytes
+            }
+            var data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+            while data.count % 8 != 0 { data.append(0x20) }
+            return (data, offset)
+        }
+        func write(_ name: String, _ tensors: [(String, String, [Int], Int)]) throws -> Int64 {
+            let (data, payload) = try header(tensors)
+            let url = root.appendingPathComponent(name)
+            var length = UInt64(data.count).littleEndian
+            FileManager.default.createFile(atPath: url.path, contents: Data(bytes: &length, count: 8) + data)
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.truncate(atOffset: UInt64(8 + data.count + payload))
+            try handle.close()
+            return Int64(8 + data.count + payload)
+        }
+        let words = 128 * bits / 32
+        let tables = Self.ngramRows.enumerated().flatMap { head, rows in
+            let prefix = "model.layers.1.ple.ple_embedding.ngram_embedding.\(head)."
+            return [(prefix + "weight", "U32", [rows, words], rows * words * 4),
+                    (prefix + "scales", "BF16", [rows, 2], rows * 4), (prefix + "biases", "BF16", [rows, 2], rows * 4)]
+        }
+        let first = try write("model-00001-of-00002.safetensors", tables)
+        var rest = Int(totalBytes - first)
+        for _ in 0..<4 {
+            let columns = 4_096, candidate = [("model.language_model.rest", "U8", [rest / columns, columns], rest / columns * columns),
+                                              ("model.language_model.tail", "U8", [rest % columns], rest % columns)]
+            let (data, _) = try header(candidate)
+            rest = Int(totalBytes - first) - 8 - data.count
+        }
+        let columns = 4_096
+        _ = try write("model-00002-of-00002.safetensors", [("model.language_model.rest", "U8", [rest / columns, columns], rest / columns * columns),
+                                                           ("model.language_model.tail", "U8", [rest % columns], rest % columns)])
+        var map = Dictionary(uniqueKeysWithValues: tables.map { ($0.0, "model-00001-of-00002.safetensors") })
+        map["model.language_model.rest"] = "model-00002-of-00002.safetensors"
+        map["model.language_model.tail"] = "model-00002-of-00002.safetensors"
+        try JSONSerialization.data(withJSONObject: ["metadata": [:], "weight_map": map], options: [.sortedKeys])
+            .write(to: root.appendingPathComponent("model.safetensors.index.json"))
+        return DiscoveredModel(inspection: try await ModelPackageProbe.probe(at: root))
+    }
+
+    func testQwen4KVEstimateCountsIndexerKeysAndExactLinearState() throws {
+        let layout = try XCTUnwrap(ModelLoadMemory.kvLayout(config: ["text_config": Self.qwen4TextConfiguration]))
+        // 10 × (2 heads × 256 × K and V × 2 B) + 10 × (128 × 2 B keys + a quarter of that pooled).
+        XCTAssertEqual(layout.perToken, 20_480 + 3_200)
+        // 30 × (32 × 128 × 128 fp32 recurrent state + 3 × 8,192 bf16 convolution channels).
+        XCTAssertEqual(layout.fixed, 30 * (2_097_152 + 49_152))
+    }
+
+    func testQwen4NGramTablesStayInTheEstimateWhileTheDiskModeIsOff() async throws {
+        XCTAssertTrue(MLXDiskBackedTables.keepsNGramTablesOnDisk)
+        XCTAssertEqual(MLXDiskBackedTables.runtimeStorage, .disk)
+        MLXDiskBackedTables.keepsNGramTablesOnDiskForTesting = false
+        defer { MLXDiskBackedTables.keepsNGramTablesOnDiskForTesting = nil }
+        XCTAssertEqual(MLXDiskBackedTables.runtimeStorage, .memory)
+        let threeBit = try await qwen4Package(bits: 3, totalBytes: 25_218_044_006)
+        XCTAssertEqual(threeBit.preparedMetadata.diskBackedWeightBytes, 0)
+        XCTAssertEqual(ModelLoadMemory.estimate(model: threeBit, context: 32_768).weights, 25_218_044_006)
+    }
+
+    /// The loaded model counts what the runtime actually keeps on disk: its
+    /// fallback to memory makes the whole package resident again.
+    func testLoadedQwen4CountsWhatTheRuntimeKeptOnDisk() async throws {
+        let model = try await qwen4Package(bits: 3, totalBytes: 25_218_044_006)
+        XCTAssertEqual(model.preparedMetadata.diskBackedWeightBytes, 8_960_172_816)
+        let inspection = try await ModelPackageProbe.probe(at: model.sourceURL)
+        let onDisk = model.refreshed(with: inspection, diskBackedParameterBytes: 8_960_172_816)
+        XCTAssertEqual(onDisk.preparedMetadata.residentWeightBytes(onDisk.sizeBytes), 16_257_871_190)
+        let fellBack = model.refreshed(with: inspection, diskBackedParameterBytes: 0)
+        XCTAssertEqual(fellBack.preparedMetadata.residentWeightBytes(fellBack.sizeBytes), 25_218_044_006)
+        XCTAssertEqual(ModelLoadMemory.estimate(model: fellBack, context: 8_192).weights, 25_218_044_006)
+        XCTAssertEqual(fellBack.preparedMetadata.revision, model.preparedMetadata.revision)
+        let notReported = model.refreshed(with: inspection)
+        XCTAssertEqual(notReported.preparedMetadata.diskBackedWeightBytes, 8_960_172_816)
+    }
+
+    func testQwen4NGramTablesStayOnDiskInEveryMemoryVerdict() async throws {
+        let gib = ModelLoadMemory.gib, used = 6 * gib
+        let threeBit = try await qwen4Package(bits: 3, totalBytes: 25_218_044_006)
+        let fourBit = try await qwen4Package(bits: 4, totalBytes: 32_200_000_000)
+        XCTAssertEqual(threeBit.sizeBytes, 25_218_044_006)
+        XCTAssertEqual(threeBit.preparedMetadata.diskBackedWeightBytes, 8_960_172_816)
+        XCTAssertEqual(fourBit.preparedMetadata.diskBackedWeightBytes, 11_520_222_192)
+        XCTAssertEqual(threeBit.preparedMetadata.residentWeightBytes(threeBit.sizeBytes), 16_257_871_190)
+        XCTAssertEqual(MLXDiskBackedTables.onDiskBytes(architecture: "qwen4_moe", tableBytes: 8_960_172_816, enabled: false), 0)
+
+        enum Verdict: Equatable { case fits, needsLoadAnyway, tooBig }
+        func verdict(_ estimate: ModelLoadMemory.Estimate, physical: UInt64) -> Verdict {
+            let request = ModelLoadMemory.Request(modelName: "Qwen4", estimate: estimate, policy: .balanced,
+                                                  physical: physical, used: used)
+            return !request.needsConfirmation ? .fits : request.exceedsPhysicalMemory ? .tooBig : .needsLoadAnyway
+        }
+        // Standard policy, 6 GiB already in use.
+        let expected: [(DiscoveredModel, UInt64, Verdict, Verdict)] = [
+            (threeBit, 32 * gib, .fits, .needsLoadAnyway), (threeBit, 24 * gib, .needsLoadAnyway, .tooBig),
+            (fourBit, 32 * gib, .fits, .tooBig), (fourBit, 24 * gib, .needsLoadAnyway, .tooBig)]
+        for (model, physical, onDisk, resident) in expected {
+            for context in [8_192, 16_384] {
+                let estimate = ModelLoadMemory.estimate(model: model, context: context)
+                XCTAssertEqual(estimate.weights, UInt64(model.sizeBytes) - model.preparedMetadata.diskBackedWeightBytes)
+                let allResident = ModelLoadMemory.Estimate(weights: UInt64(model.sizeBytes), kvPerToken: estimate.kvPerToken,
+                    kvFixed: estimate.kvFixed, overhead: gib, context: context)
+                XCTAssertEqual(verdict(estimate, physical: physical), onDisk, "\(model.sizeBytes) \(physical / gib) GiB \(context)")
+                XCTAssertEqual(verdict(allResident, physical: physical), resident, "\(model.sizeBytes) \(physical / gib) GiB \(context)")
+            }
+        }
+        XCTAssertEqual(ModelLoadMemory.estimate(model: threeBit, context: 8_192).total, 17_589_988_694)
+        XCTAssertEqual(ModelLoadMemory.estimate(model: threeBit, context: 16_384).total, 17_783_975_254)
+        // The default window on a 32 GiB Mac grows from 32K to 128K; the load
+        // admits its first 32K, about 18.2 GB instead of 27.2 GB.
+        let base = ModelLoadMemory.estimate(model: threeBit, context: 32_768)
+        XCTAssertEqual(base.total, 18_171_948_374)
+        XCTAssertEqual(ModelLoadMemory.defaultContext(base: base, upper: 262_144, physical: 32 * gib), 131_072)
+        let resident = ModelLoadMemory.Estimate(weights: UInt64(threeBit.sizeBytes), kvPerToken: base.kvPerToken,
+            kvFixed: base.kvFixed, overhead: gib, context: 32_768)
+        XCTAssertEqual(ModelLoadMemory.defaultContext(base: resident, upper: 262_144, physical: 32 * gib), 32_768)
+    }
+
+    /// Qwen4 declares 1,048,576 tokens. A window above 256K is offered only
+    /// where the whole window fits: weights, full cache and reserve in this
+    /// Mac's memory, weights, cache and runtime in Metal's working set
+    /// (78% measured on a 32 GiB Mac, macOS's 75% above). The automatic
+    /// window stays at most 256K.
+    func testQwen4ContextCeilingFollowsTheDeclarationAndThisMacsMemory() async throws {
+        let gib = ModelLoadMemory.gib
+        let threeBit = try await qwen4Package(bits: 3, totalBytes: 25_218_044_006)
+        let fourBit = try await qwen4Package(bits: 4, totalBytes: 32_179_115_760)
+        XCTAssertEqual(threeBit.contextLength, 1_048_576)
+        XCTAssertEqual(ModelLoadMemory.contextSteps.suffix(3), [262_144, 524_288, 1_048_576])
+        func workingSet(_ physical: UInt64) -> UInt64 { physical / 100 * (physical <= 32 * gib ? 78 : 75) }
+        // (model, GiB, offered ceiling, automatic window)
+        let expected: [(DiscoveredModel, UInt64, Int, Int)] = [
+            (threeBit, 32, 262_144, 131_072), (threeBit, 64, 1_048_576, 262_144),
+            (threeBit, 128, 1_048_576, 262_144), (threeBit, 256, 1_048_576, 262_144),
+            (fourBit, 32, 262_144, 32_768), (fourBit, 64, 1_048_576, 262_144),
+            (fourBit, 128, 1_048_576, 262_144), (fourBit, 256, 1_048_576, 262_144)]
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "Qwen4Ceiling-\(UUID())"))
+        for (model, size, ceiling, automatic) in expected {
+            let physical = size * gib
+            let label = "\(model.sizeBytes) at \(size) GiB"
+            XCTAssertEqual(ModelLoadMemory.maximumContext(model: model, physical: physical, policy: .balanced,
+                gpuWorkingSet: workingSet(physical)), ceiling, label)
+            for tokens in [524_288, 1_048_576] {
+                let whole = ModelLoadMemory.estimate(model: model, context: tokens)
+                let request = ModelLoadMemory.Request(modelName: model.name, estimate: whole, policy: .balanced,
+                                                      physical: physical, used: nil)
+                let fits = ModelLoadMemory.fitsWholeWindow(model: model, tokens: tokens, physical: physical,
+                    policy: .balanced, gpuWorkingSet: workingSet(physical))
+                XCTAssertEqual(fits, tokens <= ceiling, "\(label) \(tokens)")
+                print("Qwen4 ceiling: \(label), \(tokens) tokens: total \(ModelLoadMemory.size(whole.total)), "
+                    + "with reserve \(ModelLoadMemory.size(request.required)), offered \(fits)")
+            }
+            let chosen = HostMemory.Tier(physicalBytes: physical, workingSetPercent: size <= 32 ? 78 : 75)
+            HostMemory.$tierForTesting.withValue(chosen) {
+                defaults.removeObject(forKey: ModelLoadMemory.contextKey)
+                XCTAssertEqual(ModelLoadMemory.selectedContext(model: model, defaults: defaults, physical: physical),
+                               automatic, label)
+                // A saved 1M choice is kept where it fits and lowered where it does not.
+                defaults.set([model.id: 1_048_576], forKey: ModelLoadMemory.contextKey)
+                XCTAssertEqual(ModelLoadMemory.selectedContext(model: model, defaults: defaults, physical: physical),
+                               ceiling, label)
+            }
+        }
+        // The full 1M cache: 1,048,576 × 23,680 B plus 30 linear-attention states.
+        XCTAssertEqual(ModelLoadMemory.estimate(model: threeBit, context: 1_048_576).kv,
+                       1_048_576 * 23_680 + 30 * (2_097_152 + 49_152))
+        // On a 32 GiB Mac 1M is far past physical memory with either package.
+        for model in [threeBit, fourBit] {
+            let request = ModelLoadMemory.Request(modelName: model.name,
+                estimate: ModelLoadMemory.estimate(model: model, context: 1_048_576), policy: .balanced,
+                physical: 32 * gib, used: 6 * gib)
+            XCTAssertTrue(request.needsConfirmation)
+            XCTAssertGreaterThan(request.required, 32 * gib)
+            XCTAssertFalse(request.exceedsPhysicalMemory, "the model itself still fits; the window does not")
+        }
+        // The automatic rule never goes past 256K, even with room for 1M.
+        let base = ModelLoadMemory.estimate(model: threeBit, context: 32_768)
+        XCTAssertEqual(ModelLoadMemory.defaultContext(base: base, upper: 1_048_576, physical: 256 * gib), 262_144)
+        XCTAssertEqual(ContextMeterPresentation.compact(524_288), "512K")
+        XCTAssertEqual(ContextMeterPresentation.compact(1_048_576), "1M")
+    }
+
+    /// Only Qwen4 is offered more than 256K: another model that declares 1M
+    /// keeps the standard ceiling, and a declaration below it is still a cap.
+    func testOtherArchitecturesKeepTheStandardContextCeiling() async throws {
+        let gib = ModelLoadMemory.gib
+        let other = try await qwen4Package(modelType: "qwen3_5_moe", bits: 3, totalBytes: 25_218_044_006)
+        XCTAssertEqual(other.contextLength, 1_048_576)
+        XCTAssertEqual(ModelLoadMemory.maximumContext(model: other, physical: 256 * gib, policy: .balanced,
+            gpuWorkingSet: 192 * gib), 262_144)
+        let qwen4 = try await qwen4Package(bits: 3, totalBytes: 25_218_044_006)
+        XCTAssertEqual(ModelLoadMemory.maximumContext(model: qwen4, physical: 256 * gib, policy: .balanced,
+            gpuWorkingSet: 192 * gib), 1_048_576)
+        // No working-set reading: physical memory alone decides.
+        XCTAssertEqual(ModelLoadMemory.maximumContext(model: qwen4, physical: 64 * gib, policy: .balanced,
+            gpuWorkingSet: nil), 1_048_576)
+        XCTAssertEqual(LLMEngine.contextCapChoices(window: 1_048_576, selected: 0).prefix(2), [524_288, 262_144])
+        XCTAssertEqual(LLMEngine.contextCapChoices(window: nil, selected: 0).first, 262_144)
+    }
+
+    func testOnlyQwen4MoEPackagesKeepTablesOnDisk() async throws {
+        let other = try await qwen4Package(modelType: "qwen3_5_moe", bits: 3, totalBytes: 25_218_044_006)
+        XCTAssertEqual(other.preparedMetadata.diskBackedWeightBytes, 0)
+        XCTAssertEqual(other.preparedMetadata.residentWeightBytes(other.sizeBytes), 25_218_044_006)
+        XCTAssertTrue(MLXDiskBackedTables.isNGramTable("language_model.model.layers.1.ple.ple_embedding.ngram_embedding.15.biases"))
+        XCTAssertFalse(MLXDiskBackedTables.isNGramTable("model.layers.1.ple.key_proj.weight"))
+        XCTAssertFalse(MLXDiskBackedTables.isNGramTable("model.layers.1.ple.ple_embedding.ngram_embedding.weight"))
+    }
+
     private func model() throws -> DiscoveredModel {
         let configuration = Data(#"{"num_hidden_layers":48,"num_attention_heads":32,"num_key_value_heads":8,"head_dim":128,"dtype":"bfloat16"}"#.utf8)
         let root = TestFixtureDirectory.root.appendingPathComponent("Admission-\(UUID())")

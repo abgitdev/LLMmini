@@ -32,6 +32,12 @@ final class AgentPromptCacheStore: @unchecked Sendable {
 #endif
         return production
     }
+    /// Qwen4 MoE keeps an indexer key cache and a four-slot recurrent cache
+    /// that this store cannot write and restore exactly; such runs keep
+    /// their prompt cache in memory only.
+    static func persists(architecture: String?) -> Bool {
+        architecture?.lowercased() != "qwen4_moe"
+    }
     /// The tensor writer copies at most one host chunk, independently of the
     /// prefix length. Metadata remains separately bounded by its header cap.
     static let serializationChunkBytes = 64 * 1_024

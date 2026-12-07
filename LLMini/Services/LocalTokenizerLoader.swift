@@ -29,13 +29,14 @@ enum MLXToolCallFormatPolicy {
         return ["gemma4", "gemma4_text", "gemma4_unified"].contains(architecture)
     }
 
+    /// Results come back in `<tool_response>` or, as in Qwen4, in a `tool` turn.
     static func declaration(in template: String?) -> ToolCallFormat? {
         guard let template,
               template.contains("tools"), template.contains("tool_calls"),
               template.contains("<tool_call>"), template.contains("</tool_call>"),
               template.contains("<function="), template.contains("</function>"),
               template.contains("<parameter="), template.contains("</parameter>"),
-              template.contains("<tool_response>") else { return nil }
+              template.contains("<tool_response>") || template.contains("<|im_start|>tool") else { return nil }
         return .xmlFunction
     }
 
@@ -96,7 +97,9 @@ struct LocalTokenizerLoader: MLXLMCommon.TokenizerLoader {
                 reasoningFields: ToolTurnReasoningCarrier.fields(in: Self.selectedTemplate(
                     tokenizerConfiguration.chatTemplate, usesTools: false)),
                 toolReasoningFields: ToolTurnReasoningCarrier.fields(in: Self.selectedTemplate(
-                    tokenizerConfiguration.chatTemplate, usesTools: true)))
+                    tokenizerConfiguration.chatTemplate, usesTools: true)),
+                liftsLeadingThought: Self.selectedTemplate(tokenizerConfiguration.chatTemplate, usesTools: false)
+                    .map(GGUFPromptFormatter.supportsQwen4) ?? false)
         }
     }
 
@@ -193,9 +196,12 @@ private final class LocalTokenizerBridge: MLXLMCommon.Tokenizer, LocalTokenizerT
 
     private let reasoningFields: [String]
     private let toolReasoningFields: [String]
+    /// Qwen4: a stored Chat reply's inline thought goes to the reasoning field.
+    private let liftsLeadingThought: Bool
 
     init(_ upstream: any Tokenizers.Tokenizer, usesHarmonyProtocol: Bool, declaredToolCallFormat: ToolCallFormat?,
-         reasoningFields: [String], toolReasoningFields: [String]) {
+         reasoningFields: [String], toolReasoningFields: [String], liftsLeadingThought: Bool) {
+        self.liftsLeadingThought = liftsLeadingThought
         self.usesHarmonyProtocol = usesHarmonyProtocol
         self.toolReasoningFields = toolReasoningFields
         self.reasoningFields = reasoningFields
@@ -235,7 +241,7 @@ private final class LocalTokenizerBridge: MLXLMCommon.Tokenizer, LocalTokenizerT
     ) throws -> [Int] {
         do {
             let fields = tools?.isEmpty == false ? toolReasoningFields : reasoningFields
-            let projected = ToolTurnReasoningCarrier.project(messages, fields: fields)
+            let projected = ToolTurnReasoningCarrier.project(messages, fields: fields, liftsLeadingThought: liftsLeadingThought)
             let actual = usesHarmonyProtocol ? HarmonyToolProtocol.project(projected, fields: fields) : projected
             let tokens = try upstream.applyChatTemplate(messages: actual, tools: tools, additionalContext: additionalContext)
             if let capture = MLXPromptTemplatePrefixScope.capture, tokens.count > capture.minimumPromptTokens {

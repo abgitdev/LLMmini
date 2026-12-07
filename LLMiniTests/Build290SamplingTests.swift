@@ -587,6 +587,75 @@ final class Build290SamplingTests: XCTestCase {
         XCTAssertEqual(Set(standard.sources.values), ["default"])
     }
 
+    /// Qwen4's card gives a thinking and a non-thinking sampler; generation_config
+    /// and GGUF metadata carry only the thinking one.
+    func testQwen4FollowsItsCardsThinkingAndNonThinkingSamplersInBothLanes() async throws {
+        let thinking = ModelProfile.Sampling(temperature: 1.0, topP: 0.95, topK: 20, minP: 0,
+                                             presencePenalty: 0, repetitionPenalty: 1.0)
+        let nonThinking = ModelProfile.Sampling(temperature: 0.7, topP: 0.8, topK: 20, minP: 0,
+                                                presencePenalty: 1.5, repetitionPenalty: 1.0)
+        let root = TestFixtureDirectory.root.appendingPathComponent("sampling-qwen4-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try #"{"model_type":"qwen4_moe"}"#.write(to: root.appendingPathComponent("config.json"), atomically: true, encoding: .utf8)
+        try #"{"temperature":1.0,"top_k":20,"top_p":0.95}"#.write(to: root.appendingPathComponent("generation_config.json"),
+                                                                atomically: true, encoding: .utf8)
+        let mlx = DiscoveredModel(inspection: try await ModelPackageProbe.probe(at: root))
+        let gguf = DiscoveredModel(inspection: ModelPackageInspection(canonicalURL: root, format: .gguf,
+            architecture: "qwen4exp", kind: .llm, capabilities: .init(contextWindow: 4096),
+            weightLayout: nil, sizeBytes: 1, incompatibilities: [], preOpensThinking: true,
+            directEntryCount: 1, isModelPackage: true,
+            samplingMetadata: .init(gguf: .init(temperature: 1.0, topP: 0.95, topK: 20))))
+        for model in [mlx, gguf] {
+            for agent in [false, true] {
+                let on = model.automaticSampling(agent: agent, thinking: true)
+                XCTAssertEqual(on.values, thinking, model.architecture ?? "")
+                XCTAssertEqual(on.mainSource, String(localized: "from the model card"))
+                XCTAssertEqual(model.automaticSampling(agent: agent, thinking: false).values, nonThinking,
+                               model.architecture ?? "")
+            }
+            let thread = ChatThread()
+            XCTAssertTrue(ModelProfileDefaults.isUntouched(thread))
+            thread.thinkingEnabled = false
+            let off = GenerationPolicy.parameters(for: ChatGenerationSettings(thread: thread, model: model), model: model)
+            XCTAssertEqual(off.temperature, 0.7)
+            XCTAssertEqual(off.topP, 0.8)
+            XCTAssertEqual(off.topK, 20)
+            XCTAssertEqual(off.minP, 0)
+            XCTAssertEqual(off.presencePenalty, 1.5)
+            XCTAssertEqual(off.repetitionPenalty, 1)
+            thread.thinkingEnabled = true
+            let on = GenerationPolicy.parameters(for: ChatGenerationSettings(thread: thread, model: model), model: model)
+            XCTAssertEqual(on.temperature, 1.0)
+            XCTAssertEqual(on.topP, 0.95)
+            XCTAssertEqual(on.topK, 20)
+            XCTAssertEqual(on.presencePenalty ?? 0, 0)
+            // A sampler set by hand is kept in either mode.
+            thread.samplingStyleChoiceStorage = "custom"; thread.temperature = 0.3; thread.topP = 0.5
+            thread.thinkingEnabled = false
+            let custom = ChatGenerationSettings(thread: thread, model: model)
+            XCTAssertFalse(custom.automaticSampling)
+            XCTAssertEqual(custom.temperature, 0.3)
+            XCTAssertEqual(custom.topP, 0.5)
+        }
+    }
+
+    func testAuthorCardSamplingLeavesOtherFamiliesUnchanged() {
+        for architecture in ["qwen3_5", "qwen3_5_moe", "qwen4_exp", "qwen4_future", "llama", nil] {
+            XCTAssertNil(ModelAuthorCardSampling.recommended(architecture: architecture, thinking: false), architecture ?? "nil")
+        }
+        let qwen35 = DiscoveredModel.resolveSampling(profile: nil, card: .init(), package: .init(temperature: 1.0, topP: 0.95, topK: 20),
+            architecture: ModelSamplingRecommendations.familyDefault(architecture: "qwen3_5"), architectureName: "qwen3_5",
+            authorCard: ModelAuthorCardSampling.recommended(architecture: "qwen3_5", thinking: false), agent: false, thinking: false)
+        XCTAssertEqual(qwen35.values, .init(temperature: 1.0, topP: 0.95, topK: 20, minP: 0, presencePenalty: 0, repetitionPenalty: 1))
+        // A card inside the package still ranks first.
+        let card = ModelCardSampling.parse("## Best Practices\n- Non-thinking Mode: `temperature=0.5`\n")
+        let packaged = DiscoveredModel.resolveSampling(profile: nil, card: card, package: .init(),
+            authorCard: ModelAuthorCardSampling.recommended(architecture: "qwen4_moe", thinking: false), agent: false, thinking: false)
+        XCTAssertEqual(packaged.values.temperature, 0.5)
+        XCTAssertEqual(packaged.values.presencePenalty, 1.5)
+    }
+
     func testBaseModelIdentityParsingRejectsAmbiguousAndUnrelatedDerivatives() {
         for base in ["Qwen/Qwen3.8-27B", "'Qwen/Qwen3.8-27B'", "[Qwen/Qwen3.8-27B]", "\n  - Qwen/Qwen3.8-27B", "\n- Qwen/Qwen3.8-27B"] {
             XCTAssertEqual(ModelCardBaseIdentity.parse("---\nbase_model: \(base)\nbase_model_relation: quantized\n---")?.baseModel, "Qwen/Qwen3.8-27B")

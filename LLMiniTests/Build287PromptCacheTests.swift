@@ -25,6 +25,12 @@ final class Build287PromptCacheTests: XCTestCase {
         cache.flatMap(\.state).map { $0.flattened().asType(.float32).asArray(Float.self) }
     }
 
+    func testQwen4MoEPromptCacheStaysInMemory() {
+        XCTAssertFalse(AgentPromptCacheStore.persists(architecture: "qwen4_moe"))
+        XCTAssertTrue(AgentPromptCacheStore.persists(architecture: "qwen3_5"))
+        XCTAssertTrue(AgentPromptCacheStore.persists(architecture: nil))
+    }
+
     func testPlainAndQuantizedHybridExportRoundTripPreservesEveryLiveTailAndCheckpointState() throws {
         for quantized in [false, true] {
             let (root, store, identity) = try fixture()

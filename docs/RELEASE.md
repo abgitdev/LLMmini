@@ -78,6 +78,23 @@ release, and it rejects a release in which any asset is larger than 256 MiB
 (`AppUpdateLimits.archive`), so the script refuses a larger image. The image
 gets a new SHA-256 each time it is made, even from the same app.
 
+Put the update text in the GitHub release description. The generated
+`update.json` contains the schema number, build number, ZIP file name and ZIP
+byte count.
+
+The signed app contains `Contents/Resources/source-identity.json`, which records
+the source revision and a SHA-256 fingerprint of the selected build inputs.
+Release verification compares both values with the build checkout. The updater
+authenticates the ZIP with its embedded Ed25519 public key.
+
+Build 2 was made before the VirusTotal link for its disk image could be written
+into the README. The build-time commit therefore differs from the release
+commit in one line: its README has 64 zeroes in place of the SHA-256 in the
+VirusTotal link. Parent, message, author, committer and dates are the same, so
+the build-time commit can be reconstructed from the release commit, and the
+recorded fingerprint of the build inputs can be checked against the release
+tree.
+
 ## Entitlements
 
 | Binary/configuration | Entitlements | Required by |

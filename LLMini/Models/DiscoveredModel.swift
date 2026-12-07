@@ -14,7 +14,7 @@ struct DiscoveredModel: Identifiable, Hashable, Sendable {
     let cardSampling: ModelCardSampling
     let ggufSampling: ModelProfile.Sampling
     let profilePackageSampling: ModelProfile.Sampling
-    let preparedMetadata: PreparedModelMetadata
+    var preparedMetadata: PreparedModelMetadata
     let packageFormat: ModelPackageFormat
     let architecture: String?
     let quantizationLabel: String?
@@ -190,8 +190,12 @@ struct DiscoveredModel: Identifiable, Hashable, Sendable {
         }
     }
 
-    func refreshed(with inspection: ModelPackageInspection) -> DiscoveredModel {
+    /// `diskBackedParameterBytes`: what a loaded MLX runtime actually reads from disk.
+    func refreshed(with inspection: ModelPackageInspection, diskBackedParameterBytes: Int? = nil) -> DiscoveredModel {
         var result = DiscoveredModel(name: name, inspection: inspection)
+        if inspection.format == .mlxSafetensors, let diskBackedParameterBytes {
+            result.preparedMetadata = result.preparedMetadata.loaded(diskBackedParameterBytes: diskBackedParameterBytes)
+        }
         result.externalEngine = externalEngine
         result.externalFallback = externalFallback
         result.suggestedExternalAdapter = suggestedExternalAdapter
@@ -220,6 +224,36 @@ struct DiscoveredModel: Identifiable, Hashable, Sendable {
     }
 }
 
+/// Model families LLMmini recognizes although the bundled MLX runtime does not
+/// implement them yet. Only presentation reads this list, and only to explain
+/// `.unsupportedArchitecture`; the probe's decision does not change. Once a model
+/// type is registered in `LLMTypeRegistry` / `VLMTypeRegistry` next to its
+/// implementation in `Packages/LocalMLXLM`, the probe stops reporting it and this
+/// explanation disappears by itself, so entries never have to be removed.
+struct AwaitedModelFamily: Equatable, Sendable {
+    let displayName: String
+    /// Lowercase. Matches this model_type exactly and every model_type `<modelType>_…`.
+    let modelType: String
+
+    static let all: [AwaitedModelFamily] = [
+        AwaitedModelFamily(displayName: "Qwen4", modelType: "qwen4"),
+    ]
+
+    func matches(architecture: String) -> Bool {
+        let architecture = architecture.lowercased()
+        return architecture == modelType || architecture.hasPrefix(modelType + "_")
+    }
+
+    static func matching(_ incompatibilities: [ModelIncompatibilityReason]) -> (family: AwaitedModelFamily, architecture: String)? {
+        for case .unsupportedArchitecture(let architecture) in incompatibilities {
+            if let family = all.first(where: { $0.matches(architecture: architecture) }) {
+                return (family, architecture)
+            }
+        }
+        return nil
+    }
+}
+
 /// UI availability follows the same positive capability gate as submission.
 /// Package declarations remain separate when a backend cannot expose them.
 struct ModelUsagePresentation: Equatable {
@@ -237,6 +271,8 @@ struct ModelUsagePresentation: Equatable {
     let modes: [Mode]
     let inputs: [String]
     let unavailableReason: String?
+    /// Set when `unavailableReason` explains a family that awaits a runtime update.
+    let awaitedFamily: AwaitedModelFamily?
     let isSpeechModel: Bool
 
     init(model: DiscoveredModel) {
@@ -244,6 +280,7 @@ struct ModelUsagePresentation: Equatable {
         let external = model.externalEngine != nil
         isSpeechModel = ["auk-base", "auk-flash"].contains(model.architecture?.lowercased() ?? "")
             && model.incompatibilities.contains(.notALanguageModel)
+        var awaitedFamily: AwaitedModelFamily?
         if model.isDownloadIncomplete {
             modes = []
             inputs = []
@@ -267,6 +304,10 @@ struct ModelUsagePresentation: Equatable {
                 if case .requiresDedicatedRuntime = $0 { return true }; return false
             }) {
                 unavailableReason = reason.localizedDescription
+            } else if let awaited = AwaitedModelFamily.matching(model.incompatibilities) {
+                let family = awaited.family.displayName, architecture = awaited.architecture
+                awaitedFamily = awaited.family
+                unavailableReason = String(localized: "\(family) models need a newer MLX runtime than this version of LLMmini includes. Architecture \(architecture) will work after an LLMmini update that adds it.")
             } else if let architecture = model.architecture, model.incompatibilities.contains(where: {
                 switch $0 {
                 case .unsupportedArchitecture, .requiresCustomModelCode: true
@@ -278,6 +319,7 @@ struct ModelUsagePresentation: Equatable {
                 unavailableReason = model.incompatibilities.first?.localizedDescription ?? model.incompatibilityDescription
             }
         }
+        self.awaitedFamily = awaitedFamily
     }
 
     var modeSummary: String {
@@ -294,6 +336,8 @@ enum ModelAvailabilityStatus: Equatable {
     case downloadIncomplete
     /// A bundled runtime adapter can make the package available.
     case requiresAdapter
+    /// A recognized model family that the bundled MLX runtime does not implement yet.
+    case awaitsRuntimeUpdate(reason: String)
     case notSupported(reason: String)
 
     init(model: DiscoveredModel) {
@@ -304,8 +348,9 @@ enum ModelAvailabilityStatus: Equatable {
         } else if model.suggestedExternalAdapter != nil {
             self = .requiresAdapter
         } else {
-            self = .notSupported(reason: ModelUsagePresentation(model: model).unavailableReason
-                ?? model.incompatibilityDescription)
+            let usage = ModelUsagePresentation(model: model)
+            let reason = usage.unavailableReason ?? model.incompatibilityDescription
+            self = usage.awaitedFamily == nil ? .notSupported(reason: reason) : .awaitsRuntimeUpdate(reason: reason)
         }
     }
 
@@ -317,6 +362,7 @@ enum ModelAvailabilityStatus: Equatable {
         case .loadable: nil
         case .downloadIncomplete: String(localized: "Download incomplete")
         case .requiresAdapter: String(localized: "Requires adapter")
+        case .awaitsRuntimeUpdate: String(localized: "After MLX update")
         case .notSupported: String(localized: "Not supported")
         }
     }
@@ -327,7 +373,7 @@ enum ModelAvailabilityStatus: Equatable {
         case .downloadIncomplete: ModelIncompatibilityReason.incompleteDownload.localizedDescription
         case .requiresAdapter:
             String(localized: "Install the included runtime adapter to use this model. Running its code still requires your confirmation.")
-        case .notSupported(let reason): reason
+        case .awaitsRuntimeUpdate(let reason), .notSupported(let reason): reason
         }
     }
 }

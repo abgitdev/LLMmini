@@ -904,7 +904,7 @@ enum ComputerAppLiveResultScope {
         let lines = response.text.components(separatedBy: "\n")
         let statusPrefixes = ["[LLMmini action:", "[Element no longer exists", "[No visible application change",
                               "[The application observation changed", "[Exact resulting field value confirmed",
-                              "[The expected field value was not confirmed"]
+                              "[The expected field value was not confirmed", OpenComputerAppNativeSession.commandKeyHintPrefix]
         func isStatus(_ line: String) -> Bool { statusPrefixes.contains(where: line.hasPrefix) }
         let status = lines.filter(isStatus).joined(separator: "\n")
         let state = ComputerAppEvidenceJournal.historicalText(lines.filter { !isStatus($0) }.joined(separator: "\n"))
@@ -1077,8 +1077,11 @@ struct ComputerAppToolProvider: AgentRuntime.ToolProvider {
                     await reportFailure(call.name, message: reason.message, kind: .failed, diagnostic: native.ownerDiagnostic)
                     return .failed(reason.message, error: .computerRecoveryRequired(reason))
                 }
-                let message = native.safeDiagnosticMessage
-                await reportFailure(call.name, message: message, kind: .failed, diagnostic: native.ownerDiagnostic)
+                // An argument refusal names the tool, the reason and what it
+                // accepts; the owner's details keep the refused arguments' shape.
+                let message = ComputerAppArgumentRefusal.message(for: native, tool: call.name) ?? native.safeDiagnosticMessage
+                await reportFailure(call.name, message: message, kind: .failed,
+                                    diagnostic: native.ownerDiagnostic.recordingArguments(call.arguments.mapValues(\.anyValue)))
                 return .failed(message, error: .providerFailure(message))
             }
             if error is CancellationError { throw CancellationError() }

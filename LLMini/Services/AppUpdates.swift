@@ -53,10 +53,86 @@ enum AppUpdateCatalog {
               let archive = release.assets.first(where: { $0.name == manifest.asset }), archive.size == manifest.size,
               let signature = release.assets.first(where: { $0.name == manifest.asset + ".sig" }), signature.size > 0, signature.size <= 1_024 else { throw AppUpdateFailure.invalidRecord }
         guard try AppUpdateLimits.build(manifest.build) > AppUpdateLimits.build(runningBuild) else { return nil }
-        let raw = String((release.body ?? "").prefix(8_000))
-        let notes = (try? AttributedString(markdown: raw)).map { String($0.characters) } ?? raw
+        let notes = readableNotes(String((release.body ?? "").prefix(8_000)))
         return .init(build: manifest.build, notes: notes, archiveURL: archive.browser_download_url,
                      signatureURL: signature.browser_download_url, size: manifest.size)
+    }
+
+    /// A release description as plain text: one blank line between blocks,
+    /// list items on their own lines, code as written, inline Markdown reduced
+    /// to its text. Nothing in it is rendered or becomes a link.
+    static func readableNotes(_ markdown: String) -> String {
+        var blocks: [[String]] = []
+        var current: [String] = []
+        var fence: String?
+        func endBlock() {
+            if !current.isEmpty { blocks.append(current) }
+            current = []
+        }
+        for rawLine in markdown.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = String(rawLine).replacingOccurrences(of: "\t", with: "    ")
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if let marker = fence {
+                if trimmed.hasPrefix(marker), trimmed.allSatisfy({ $0 == marker.first }) {
+                    fence = nil
+                    endBlock()
+                } else {
+                    current.append(line)
+                }
+                continue
+            }
+            let fenceMarker = trimmed.prefix { $0 == "`" || $0 == "~" }
+            if fenceMarker.count >= 3, Set(fenceMarker).count == 1 {
+                endBlock()
+                fence = String(fenceMarker)
+                continue
+            }
+            if trimmed.isEmpty || (trimmed.count >= 3 && Set(trimmed.filter { $0 != " " }).count == 1
+                                   && "-*_=".contains(trimmed.first!)) {
+                endBlock()
+                continue
+            }
+            var body = Substring(trimmed)
+            while body.hasPrefix(">") { body = body.dropFirst().drop { $0 == " " } }
+            let indent = String(repeating: "  ", count: min(3, line.prefix { $0 == " " }.count / 2))
+            let level = body.prefix { $0 == "#" }.count
+            if (1...6).contains(level), body.dropFirst(level).first.map({ $0 == " " }) ?? true {
+                endBlock()
+                current.append(inlineText(body.dropFirst(level).trimmingCharacters(in: CharacterSet(charactersIn: "# "))))
+                endBlock()
+                continue
+            }
+            if let marker = ["- ", "* ", "+ "].first(where: body.hasPrefix) {
+                current.append(indent + "• " + inlineText(body.dropFirst(marker.count)))
+                continue
+            }
+            let digits = body.prefix { $0.isNumber }
+            if (1...3).contains(digits.count), let after = body.dropFirst(digits.count).first, after == "." || after == ")",
+               body.dropFirst(digits.count + 1).first == " " {
+                current.append(indent + digits + ". " + inlineText(body.dropFirst(digits.count + 2)))
+                continue
+            }
+            if !body.hasPrefix("• "), !line.hasPrefix(" "), current.last.map(isListLine) == true {
+                endBlock()
+            }
+            current.append(inlineText(body.hasSuffix("\\") ? body.dropLast() : body))
+        }
+        endBlock()
+        return blocks.map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
+    }
+
+    private static func isListLine(_ line: String) -> Bool {
+        let line = line.drop { $0 == " " }
+        if line.hasPrefix("• ") { return true }
+        let digits = line.prefix { $0.isNumber }
+        return !digits.isEmpty && line.dropFirst(digits.count).hasPrefix(". ")
+    }
+
+    private static func inlineText<S: StringProtocol>(_ value: S) -> String {
+        let text = String(value).trimmingCharacters(in: .whitespaces)
+        let parsed = try? AttributedString(markdown: text, options: .init(allowsExtendedAttributes: false,
+            interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible))
+        return parsed.map { String($0.characters) } ?? text
     }
 }
 

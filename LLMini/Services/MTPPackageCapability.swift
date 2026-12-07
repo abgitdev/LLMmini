@@ -20,9 +20,11 @@ enum MTPPassStatus: Codable, Equatable, Sendable {
         }
     }
 
-    static func gatingReason(enabled: Bool, visualInput: Bool) -> Self? {
+    /// Qwen4 MoE's caches cannot rewind a rejected prompt-lookup draft here.
+    static func gatingReason(enabled: Bool, visualInput: Bool, architecture: String? = nil) -> Self? {
         if !enabled { return .disabled }
         if visualInput { return .visualInput }
+        if architecture?.lowercased() == "qwen4_moe" { return .cacheOrState }
         return nil
     }
 }

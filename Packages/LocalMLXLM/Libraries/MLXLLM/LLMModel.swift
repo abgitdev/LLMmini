@@ -23,6 +23,13 @@ extension LLMModel {
     ) throws
         -> PrepareResult
     {
+        try prepareInChunks(input, cache: cache, state: state, windowSize: windowSize)
+    }
+
+    /// The default ``prepare(_:cache:state:windowSize:)``, for models that override it.
+    func prepareInChunks(
+        _ input: LMInput, cache: [KVCache], state: LMOutput.State?, windowSize: Int?
+    ) throws -> PrepareResult {
         let prefillStepSize = windowSize ?? 512
         var y = input.text
 

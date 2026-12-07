@@ -218,13 +218,10 @@ struct ModelRuntimeProvider: Equatable, Sendable {
         format == .mlx && !externalMLX
     }
 
-    /// Whether `reasoning_effort` can be handed to the chat template as a
-    /// keyword argument. The GGUF path renders through the legacy
-    /// `llama_chat_apply_template` entry point, which accepts none, so it
-    /// states the level as prose instead — except Inkling, whose own Jinja
-    /// template renders every prompt and receives the keyword.
+    /// Whether the runtime passes `reasoning_effort` to the template.
     var supportsTemplateReasoningEffort: Bool {
-        (format == .mlx || promptFamily == .inkling) && capabilities.reasoningEffortControl == .declared
+        (format == .mlx || promptFamily == .inkling || promptFamily == .qwen4)
+            && capabilities.reasoningEffortControl == .declared
     }
 
     /// External workers keep their current route; native effort controls take
@@ -233,7 +230,7 @@ struct ModelRuntimeProvider: Equatable, Sendable {
         guard !externalMLX, capabilities.thinkingControl == .declared else { return false }
         switch format {
         case .mlx: return !supportsTemplateReasoningEffort
-        case .gguf: return promptFamily != .onyxATEM
+        case .gguf: return promptFamily != .onyxATEM && promptFamily != .qwen4
         }
     }
 
@@ -250,24 +247,9 @@ struct ModelRuntimeProvider: Equatable, Sendable {
         capabilities.thinkingControl == .declared
     }
 
-    /// Whether the user should be offered a reasoning level at all — meaning
-    /// whether the chosen level can actually reach the model.
-    ///
-    /// There are exactly two routes. On MLX the level is a template keyword
-    /// argument, so it needs the template to declare one. On GGUF there are no
-    /// keyword arguments and the only route is the prose sentence the Onyx/Muse
-    /// prompt builder writes, so a GGUF of any other family has no route at all
-    /// — offering it a level there is a control that reaches nothing, however
-    /// clearly its embedded template declares `reasoning_effort`. Inkling is
-    /// the GGUF exception: its template is rendered with the keyword.
+    /// Whether the active prompt route can express the user's reasoning level.
     var supportsReasoningStrengthSelection: Bool {
-        switch format {
-        case .mlx:
-            return capabilities.reasoningEffortControl == .declared
-        case .gguf:
-            return promptFamily == .onyxATEM
-                || promptFamily == .inkling && capabilities.reasoningEffortControl == .declared
-        }
+        supportsTemplateReasoningEffort || format == .gguf && promptFamily == .onyxATEM
     }
 
     /// The reasoning vocabulary this model's own metadata enumerates. See
@@ -454,14 +436,53 @@ struct ModelPassPromptCost: Codable, Hashable, Sendable {
 enum MLXPromptSafetyPolicy {
     static let qwen35IncrementalPrefillStepTokens = 2_048
 
+    /// Qwen4 MoE attends with head dimension 256. With the pinned MLX, M5 GPUs
+    /// fail to build that attention kernel for 1,024 or more queries at once.
+    static let qwen4MaximumPrefillStepTokens = 512
+
     static func incrementalPrefillStepTokens(
         architecture: String?,
         isGGUF: Bool
     ) -> Int? {
-        guard !isGGUF, let architecture = architecture?.lowercased(),
-              ["qwen3_5", "prism_hadamard_qwen35"].contains(architecture)
-        else { return nil }
-        return qwen35IncrementalPrefillStepTokens
+        guard !isGGUF, let architecture = architecture?.lowercased() else { return nil }
+        if ["qwen3_5", "prism_hadamard_qwen35"].contains(architecture) {
+            return qwen35IncrementalPrefillStepTokens
+        }
+        return architecture == "qwen4_moe" ? qwen4MaximumPrefillStepTokens : nil
+    }
+
+    /// Qwen4's sparse attention runs its decode and prefill kernels only on a
+    /// plain floating-point cache. On a quantized cache it falls back to dense
+    /// attention over every cached key, so decode and prefill slow down as the
+    /// context grows. Its KV cache is never quantized: not by the KV setting,
+    /// not by Agent memory recovery, not by a run's saved adaptation.
+    static let unquantizedKVCacheArchitectures: Set<String> = ["qwen4_moe", "qwen4_moe_text", "qwen4_exp"]
+
+    static func keepsUnquantizedKVCache(architecture: String?) -> Bool {
+        architecture.map { unquantizedKVCacheArchitectures.contains($0.lowercased()) } ?? false
+    }
+
+    /// Qwen4 MoE's sparse-attention indexer needs every past key, so it
+    /// refuses a bounded (rolling window) cache; it runs with the full cache.
+    static func runtimeParameters(
+        _ parameters: GenerateParameters, architecture: String?, isGGUF: Bool
+    ) -> GenerateParameters {
+        var resolved = parameters
+        if let step = incrementalPrefillStepTokens(architecture: architecture, isGGUF: isGGUF) {
+            resolved.prefillStepSize = step
+        }
+        if !isGGUF, architecture?.lowercased() == "qwen4_moe" { resolved.maxKVSize = nil }
+        if !isGGUF, keepsUnquantizedKVCache(architecture: architecture) {
+            resolved.kvBits = nil
+            resolved.kvScheme = nil
+        }
+        return resolved
+    }
+
+    /// Memory admission may grant a whole prompt remainder; one forward still
+    /// takes no more than the step the architecture requires.
+    static func iteratorPrefillStepTokens(admitted: Int, configured: Int?) -> Int {
+        min(admitted, configured ?? admitted)
     }
 
     /// Windowed prefill removes the old empirically conservative 8K
@@ -639,9 +660,12 @@ struct ContextMeterPresentation: Equatable, Sendable {
 
     let usedTokens: Int
     let contextLimit: Int?
+    /// A Chat with thinking: the meter counts each finished reply without its thought.
+    var leavesOutEarlierReasoning = false
 
-    init(usedTokens: Int, contextLimit: Int?) {
+    init(usedTokens: Int, contextLimit: Int?, leavesOutEarlierReasoning: Bool = false) {
         self.usedTokens = max(0, usedTokens)
+        self.leavesOutEarlierReasoning = leavesOutEarlierReasoning
         if let contextLimit, contextLimit > 0 {
             self.contextLimit = contextLimit
         } else {
@@ -682,9 +706,13 @@ struct ContextMeterPresentation: Equatable, Sendable {
 
     var composerHelp: String {
         guard let contextLimit else { return String(localized: "Context used by this conversation") }
-        return usedTokens > 0
-            ? String(localized: "Context: \(usedTokens.formatted()) of \(contextLimit.formatted()) tokens used. Click for details.")
-            : String(localized: "Context window: \(contextLimit.formatted()) tokens. Usage appears after the first reply.")
+        guard usedTokens > 0 else {
+            return String(localized: "Context window: \(contextLimit.formatted()) tokens. Usage appears after the first reply.")
+        }
+        let used = String(localized: "Context: \(usedTokens.formatted()) of \(contextLimit.formatted()) tokens used. Click for details.")
+        return leavesOutEarlierReasoning
+            ? used + "\n" + String(localized: "The reasoning of a finished reply is not sent again, so it leaves the count when the reply ends.")
+            : used
     }
 
     var accessibilityLabel: String {
@@ -723,11 +751,23 @@ struct ContextMeterPresentation: Equatable, Sendable {
         return generationOverflow ? Int.max : result
     }
 
+    /// What a finished Chat reply leaves in the conversation: the request and
+    /// the reply, without its thought when the model's next request leaves
+    /// that out (Qwen3.5's template does; Qwen4's keeps it by default), so the
+    /// next request starts from this size instead of falling below it.
+    static func carriedTokenCount(completed: Int, reasoningTokens: Int?) -> Int {
+        max(0, completed - min(max(0, reasoningTokens ?? 0), max(0, completed)))
+    }
+
     static func compact(_ value: Int) -> String {
         let safeValue = max(0, value)
         // Context windows are powers of two; 32,768 is "32K", not "32.8K".
         if safeValue >= 1_024, safeValue % 1_024 == 0, safeValue < 1_048_576 {
             return "\(safeValue / 1_024)K"
+        }
+        // 1,048,576 is "1M", as 524,288 is "512K".
+        if safeValue >= 1_048_576, safeValue % 1_048_576 == 0 {
+            return "\(safeValue / 1_048_576)M"
         }
         switch safeValue {
         case ..<1_000:

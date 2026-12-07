@@ -225,6 +225,11 @@ public enum ToolCallFormat: String, Sendable, Codable, CaseIterable {
             return .xmlFunction
         }
 
+        // Qwen4 family (qwen4_moe, qwen4_moe_text, etc.): Qwen3-Coder XML calls
+        if type.hasPrefix("qwen4") {
+            return .xmlFunction
+        }
+
         // Mistral3 family (mistral3, mistral3_text, etc.)
         if type.hasPrefix("mistral3") {
             return .mistral

@@ -977,8 +977,9 @@ extension ChatController {
         if !engine.isGGUFLoaded, !engine.isExternalMLXLoaded, let model = engine.loadedModel {
             let restored = initialAgentState.nativeMemoryAdaptationStorage
             let bits = restored?.restoredBits(modelIdentifier: model.id, settings: settings.generationSettings)
-            context.nativeMemoryAdaptation = bits == nil ? nil : restored
             engine.configureAgentEffectiveKVBits(bits)
+            // The engine declines it for a model whose cache stays unquantized.
+            context.nativeMemoryAdaptation = engine.agentEffectiveKVBits == nil ? nil : restored
         }
         initialAgentState.nativeMemoryAdaptationStorage = context.nativeMemoryAdaptation
         if !context.resumesPersistedRun, initialAgentState.handoffContextStorage == nil, context.agentAttachments == nil,

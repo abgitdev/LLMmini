@@ -134,6 +134,36 @@ final class WritingCallTests: XCTestCase {
         XCTAssertFalse(FeedLiveThinkingPolicy.leftThought(.init(channel: .reasoning, lastEventAt: 2)))
     }
 
+    /// The live thought's clock belongs to the pass, not to the view that shows
+    /// it: a view made again later (the chat opened again) shows the same start,
+    /// and only a new thought starts the clock again.
+    func testTheThoughtClockIsThePassesOwnAndSurvivesANewView() throws {
+        let progress = GenerationTokenProgress()
+        progress.prepare(renderedSuffix: "<|im_start|>assistant\n<think>\n")
+        XCTAssertNil(progress.snapshot.reasoningStartedAt, "no clock before the first token")
+        progress.recordToken(decoded: "The", now: 100)
+        progress.recordToken(decoded: " tyres", now: 130)
+        XCTAssertEqual(progress.snapshot.reasoningStartedAt, 100)
+
+        let firstView = Date(timeIntervalSinceReferenceDate: 1_000)
+        let shownFirst = try XCTUnwrap(FeedLiveThinkingPolicy.startedAt(progress.snapshot, now: firstView, uptime: 135))
+        // The chat is left and opened again 44 seconds later: a new view, the same thought.
+        let shownAgain = try XCTUnwrap(FeedLiveThinkingPolicy.startedAt(progress.snapshot,
+            now: firstView.addingTimeInterval(44), uptime: 179))
+        XCTAssertEqual(shownAgain.timeIntervalSince(shownFirst), 0, accuracy: 0.001)
+        XCTAssertEqual(firstView.addingTimeInterval(44).timeIntervalSince(shownAgain), 79, accuracy: 0.001)
+
+        progress.recordToken(decoded: "</think>", now: 180)
+        progress.recordToken(decoded: "Drive.", now: 181)
+        XCTAssertNil(progress.snapshot.reasoningStartedAt)
+        XCTAssertNil(FeedLiveThinkingPolicy.startedAt(progress.snapshot))
+        progress.recordToken(decoded: "<think>", now: 190)
+        progress.recordToken(decoded: "Again", now: 191)
+        XCTAssertEqual(progress.snapshot.reasoningStartedAt, 190, "a new thought has its own clock")
+        progress.finish()
+        XCTAssertNil(progress.snapshot.reasoningStartedAt)
+    }
+
     func testTheTextThatEndsAThoughtOrOpensACallIsShownAtOnce() {
         XCTAssertTrue(StreamPresentationPolicy.leavesThought("<think>plan the cube</think>", recentCharacters: 9))
         XCTAssertTrue(StreamPresentationPolicy.leavesThought("plan</th" + "ink>\n<tool_call>", recentCharacters: 12))

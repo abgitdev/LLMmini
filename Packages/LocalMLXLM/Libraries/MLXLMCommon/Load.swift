@@ -232,6 +232,32 @@ private func safetensorSelection(in modelDirectory: URL) throws -> SafetensorSel
     return SafetensorSelection(urls: present, parts: [])
 }
 
+/// A model that builds derived inference state, such as fused projections, from its loaded
+/// weights. ``loadWeights(modelDirectory:model:quantization:perLayerQuantization:)`` prepares
+/// it after the update and before it evaluates the weights.
+public protocol InferencePreparingModel {
+    func prepare() throws
+}
+
+/// A model that reads some of its weights from the checkpoint files while it runs, instead of
+/// loading them. ``loadWeights(modelDirectory:model:quantization:perLayerQuantization:)`` gives
+/// it the selected safetensors files before it reads any weight; `sanitize` then drops the
+/// tensors the model reads in place.
+public protocol CheckpointFileReadingModel {
+    func attachCheckpointFiles(_ files: [URL]) throws
+}
+
+/// A model with weights that stay in its checkpoint files.
+public protocol DiskBackedParametersModel {
+    /// The bytes of the weights read from the checkpoint files, which the model's parameters
+    /// and memory do not hold.
+    var diskBackedParameterBytes: Int { get }
+
+    /// Throws the first failed read of those weights since the last call. A forward whose read
+    /// failed computed with zeros in their place.
+    func checkDiskBackedParameters() throws
+}
+
 /// Load model weights.
 ///
 /// This is typically called via ``GenericModelFactory/load(from:using:configuration:useLatest:progressHandler:)``.
@@ -248,6 +274,7 @@ public func loadWeights(
     var weights = [String: MLXArray]()
     var metadata = [String: String]()
     let selection = try safetensorSelection(in: modelDirectory)
+    try (model as? CheckpointFileReadingModel)?.attachCheckpointFiles(selection.urls)
     for url in selection.urls {
         let w: [String: MLXArray]
         let m: [String: String]
@@ -290,6 +317,7 @@ public func loadWeights(
     // apply the loaded weights
     let parameters = ModuleParameters.unflattened(weights)
     try model.update(parameters: parameters, verify: [.all])
+    try (model as? InferencePreparingModel)?.prepare()
 
     eval(model)
     for part in selection.parts {

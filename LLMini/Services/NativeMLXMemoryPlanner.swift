@@ -252,6 +252,39 @@ enum NativeMLXMemoryPlanner {
         return add(add(scores, causalMask), add(linearTensors, indices))
     }
 
+    /// Qwen4's sparse attention, from its config. While every key fits the
+    /// token budget a query attends all of them as ordinary causal attention.
+    /// Beyond it, an indexer scores the cache's blocks of `compressRatio` keys
+    /// and each query reads only `tokenBudget / compressRatio` picked blocks
+    /// plus its own block, by index, without a score matrix over all keys.
+    struct SparseAttention: Hashable, Sendable {
+        let tokenBudget: Int
+        let compressRatio: Int
+        let indexerHeads: Int
+
+        init?(tokenBudget: Int, compressRatio: Int, indexerHeads: Int) {
+            guard tokenBudget > 0, compressRatio > 0, tokenBudget >= compressRatio, indexerHeads > 0 else { return nil }
+            self.tokenBudget = tokenBudget
+            self.compressRatio = compressRatio
+            self.indexerHeads = indexerHeads
+        }
+
+        /// Keys one query reads; charged as if it built their score matrix,
+        /// which also covers the selection's index and mask tensors.
+        func attendedKeyTokens(_ keyTokens: Int) -> Int {
+            guard keyTokens > tokenBudget else { return keyTokens }
+            return min(keyTokens, (tokenBudget / compressRatio + 1) * compressRatio)
+        }
+
+        /// The indexer's float32 block scores per head and their ReLU, then
+        /// the head sum, its mask, negation and partition indices.
+        func indexerWorkspaceBytes(keyTokens: Int, queryTokens: Int) -> UInt64 {
+            guard keyTokens > tokenBudget, queryTokens > 0 else { return 0 }
+            let blocks = UInt64(keyTokens / compressRatio)
+            return multiply(multiply(UInt64(queryTokens), blocks), multiply(4, add(multiply(2, UInt64(indexerHeads)), 4)))
+        }
+    }
+
     struct ChunkPlan: Equatable, Sendable {
         let tokens: Int
         let demand: Demand

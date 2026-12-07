@@ -378,6 +378,10 @@ extension ChatController {
            ) {
             engine.invalidateSession(for: thread.runtimeDescriptor)
         }
+        // Once per package: whether the meter keeps a finished reply's thought.
+        _ = try? await chatCarriesEarlierThoughts(engine: engine, thinkingEnabled: settings.thinkingEnabled,
+            reasoningStrength: settings.reasoningStrength)
+        try Task.checkCancellation()
         if engine.isExternalMLXLoaded {
             guard images.isEmpty, videos.isEmpty, knowledgePass == nil else {
                 throw RuntimeCoordinator.LoadError.failed(ExternalMLXEngine.textChatOnly)
@@ -438,14 +442,6 @@ extension ChatController {
                 mediaPaths: images.map(\.path),
                 mediaData: videoFrameData
             ))
-            // GGUFRuntime deliberately clears llama.cpp's KV state for every
-            // bounded full-history prompt, so this report replaces rather than
-            // extends the previous turn's meter value.
-            try beginFullHistoryContextMeter(
-                for: thread,
-                runID: runID,
-                runtime: runtime
-            )
             let exactPromptTokenCount: Int?
             if knowledgePass != nil {
                 let fitted = try await KnowledgePromptFitter.fit(initial: knowledgePass!, baseInstructions: instructionsWithoutKnowledge) { candidate in
@@ -467,6 +463,15 @@ extension ChatController {
                     maximumOutputTokens: 1, reasoningStrength: settings.reasoningStrength)
             }
             try Task.checkCancellation()
+            // GGUFRuntime deliberately clears llama.cpp's KV state for every
+            // bounded full-history prompt, so this report replaces rather than
+            // extends the previous turn's meter value. It is reset only now:
+            // while the prompt is counted the meter keeps the conversation's size.
+            try beginFullHistoryContextMeter(
+                for: thread,
+                runID: runID,
+                runtime: runtime
+            )
             if let exactPromptTokenCount {
                 if case let .exceeds(requiredTokens, limit) = ContextBudgetPolicy.decision(
                     promptTokens: exactPromptTokenCount,

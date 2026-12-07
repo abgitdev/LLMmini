@@ -120217,6 +120217,342 @@
         }
       }
     },
+    "After MLX update": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach MLX-Update"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tras actualizar MLX"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Après mise à jour de MLX"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX अपडेट के बाद"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setelah pembaruan MLX"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopo l’aggiornamento di MLX"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX 更新後"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX 업데이트 후"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na MLX-update"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po aktualizacji MLX"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Após atualizar o MLX"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После обновления MLX"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หลังอัปเดต MLX"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX güncellemesinden sonra"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Після оновлення MLX"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sau khi cập nhật MLX"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX 更新后"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX 更新後"
+          }
+        }
+      }
+    },
+    "Available after an MLX update": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verfügbar nach einem MLX-Update"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponibles tras una actualización de MLX"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponibles après une mise à jour de MLX"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX अपडेट के बाद उपलब्ध"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tersedia setelah pembaruan MLX"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponibili dopo un aggiornamento di MLX"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX の更新後に利用可能"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX 업데이트 후 사용 가능"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschikbaar na een MLX-update"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dostępne po aktualizacji MLX"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponíveis após uma atualização do MLX"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Появятся после обновления MLX"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้ได้หลังอัปเดต MLX"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX güncellemesinden sonra kullanılabilir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будуть доступні після оновлення MLX"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng được sau khi cập nhật MLX"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX 更新后可用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MLX 更新後可用"
+          }
+        }
+      }
+    },
+    "%@ models need a newer MLX runtime than this version of LLMmini includes. Architecture %@ will work after an LLMmini update that adds it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@-Modelle benötigen eine neuere MLX-Laufzeit, als diese Version von LLMmini enthält. Die Architektur %@ funktioniert nach einem LLMmini-Update, das sie hinzufügt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los modelos %@ necesitan un entorno de ejecución MLX más reciente que el incluido en esta versión de LLMmini. La arquitectura %@ funcionará tras una actualización de LLMmini que la añada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modèles %@ nécessitent un environnement d’exécution MLX plus récent que celui de cette version de LLMmini. L’architecture %@ fonctionnera après une mise à jour de LLMmini qui l’ajoutera."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ मॉडलों को LLMmini के इस संस्करण में शामिल MLX रनटाइम से नया रनटाइम चाहिए। आर्किटेक्चर %@ उसे जोड़ने वाले LLMmini अपडेट के बाद काम करेगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model %@ memerlukan runtime MLX yang lebih baru daripada yang disertakan dalam versi LLMmini ini. Arsitektur %@ akan berfungsi setelah pembaruan LLMmini yang menambahkannya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I modelli %@ richiedono un runtime MLX più recente di quello incluso in questa versione di LLMmini. L’architettura %@ funzionerà dopo un aggiornamento di LLMmini che la aggiunga."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ モデルには、このバージョンの LLMmini に含まれるものより新しい MLX ランタイムが必要です。アーキテクチャ %@ は、これに対応する LLMmini のアップデート後に動作します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 모델에는 이 버전의 LLMmini에 포함된 것보다 새로운 MLX 런타임이 필요합니다. %@ 아키텍처는 이를 추가하는 LLMmini 업데이트 후에 작동합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@-modellen hebben een nieuwere MLX-runtime nodig dan deze versie van LLMmini bevat. De architectuur %@ werkt na een LLMmini-update die haar toevoegt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modele %@ wymagają nowszego środowiska wykonawczego MLX niż to w tej wersji LLMmini. Architektura %@ zacznie działać po aktualizacji LLMmini, która ją doda."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os modelos %@ precisam de um ambiente de execução MLX mais recente do que o incluído nesta versão do LLMmini. A arquitetura %@ funcionará após uma atualização do LLMmini que a adicione."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Моделям %@ нужен более новый MLX, чем в этой версии LLMmini. Архитектура %@ заработает после обновления LLMmini, которое его добавит."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "โมเดล %@ ต้องใช้รันไทม์ MLX ที่ใหม่กว่าที่มีใน LLMmini เวอร์ชันนี้ สถาปัตยกรรม %@ จะใช้งานได้หลังการอัปเดต LLMmini ที่เพิ่มการรองรับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ modelleri, LLMmini’nin bu sürümündekinden daha yeni bir MLX çalışma zamanı gerektirir. %@ mimarisi, onu ekleyen bir LLMmini güncellemesinden sonra çalışacak."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Моделям %@ потрібен новіший MLX, ніж у цій версії LLMmini. Архітектура %@ запрацює після оновлення LLMmini, яке її додасть."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các mô hình %@ cần môi trường thực thi MLX mới hơn bản có trong phiên bản LLMmini này. Kiến trúc %@ sẽ hoạt động sau bản cập nhật LLMmini bổ sung nó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 模型需要比此版本 LLMmini 所含更新的 MLX 运行时。架构 %@ 将在加入支持的 LLMmini 更新后可用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 模型需要比此版本 LLMmini 所含更新的 MLX 執行階段。架構 %@ 將在加入支援的 LLMmini 更新後可用。"
+          }
+        }
+      }
+    },
     "Nucleus sampling probability mass.": {
       "localizations": {
         "de": {
@@ -204900,120 +205236,120 @@
         }
       }
     },
-    "Speeds up supported models using trained MTP heads or matching text. Text may differ slightly from normal decoding because numbers are rounded. Requires native MLX.": {
+    "Speeds up supported models using trained MTP heads or matching text. Text may differ slightly from normal decoding because numbers are rounded. Works with native MLX, and with GGUF models that include a trained MTP head (loaded with this setting on).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speeds up supported models using trained MTP heads or matching text. Text may differ slightly from normal decoding because numbers are rounded. Requires native MLX."
+            "value": "Speeds up supported models using trained MTP heads or matching text. Text may differ slightly from normal decoding because numbers are rounded. Works with native MLX, and with GGUF models that include a trained MTP head (loaded with this setting on)."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beschleunigt unterstützte Modelle mit trainierten MTP-Köpfen oder übereinstimmendem Text. Durch das Runden von Zahlen kann der Text leicht von der normalen Generierung abweichen. Erfordert natives MLX."
+            "value": "Beschleunigt unterstützte Modelle mit trainierten MTP-Köpfen oder übereinstimmendem Text. Durch das Runden von Zahlen kann der Text leicht von der normalen Generierung abweichen. Funktioniert mit nativem MLX und mit GGUF-Modellen mit trainiertem MTP-Kopf (bei aktivierter Einstellung geladen)."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acelera los modelos compatibles mediante cabezas MTP entrenadas o texto coincidente. El texto puede diferir ligeramente de la generación normal por el redondeo de números. Requiere MLX nativo."
+            "value": "Acelera los modelos compatibles mediante cabezas MTP entrenadas o texto coincidente. El texto puede diferir ligeramente de la generación normal por el redondeo de números. Funciona con MLX nativo y con modelos GGUF que incluyen una cabeza MTP entrenada (cargados con este ajuste activado)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accélère les modèles compatibles grâce à des têtes MTP entraînées ou à du texte correspondant. Le texte peut différer légèrement de la génération normale en raison de l’arrondi des nombres. Nécessite MLX natif."
+            "value": "Accélère les modèles compatibles grâce à des têtes MTP entraînées ou à du texte correspondant. Le texte peut différer légèrement de la génération normale en raison de l’arrondi des nombres. Fonctionne avec MLX natif et avec les modèles GGUF dotés d’une tête MTP entraînée (chargés avec ce réglage activé)."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "प्रशिक्षित MTP हेड या मेल खाने वाले टेक्स्ट से समर्थित मॉडल तेज़ होते हैं। संख्याओं को राउंड करने के कारण टेक्स्ट सामान्य जनरेशन से थोड़ा अलग हो सकता है। नेटिव MLX आवश्यक है।"
+            "value": "प्रशिक्षित MTP हेड या मेल खाने वाले टेक्स्ट से समर्थित मॉडल तेज़ होते हैं। संख्याओं को राउंड करने के कारण टेक्स्ट सामान्य जनरेशन से थोड़ा अलग हो सकता है। नेटिव MLX के साथ, और प्रशिक्षित MTP हेड वाले GGUF मॉडल के साथ काम करता है (यह सेटिंग चालू रहते हुए लोड किए गए)।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mempercepat model yang didukung dengan kepala MTP terlatih atau teks yang cocok. Teks mungkin sedikit berbeda dari pembuatan biasa karena pembulatan angka. Memerlukan MLX native."
+            "value": "Mempercepat model yang didukung dengan kepala MTP terlatih atau teks yang cocok. Teks mungkin sedikit berbeda dari pembuatan biasa karena pembulatan angka. Berfungsi dengan MLX native dan dengan model GGUF yang memiliki kepala MTP terlatih (dimuat saat pengaturan ini aktif)."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accelera i modelli supportati usando teste MTP addestrate o testo corrispondente. Il testo può differire leggermente dalla generazione normale a causa dell’arrotondamento dei numeri. Richiede MLX nativo."
+            "value": "Accelera i modelli supportati usando teste MTP addestrate o testo corrispondente. Il testo può differire leggermente dalla generazione normale a causa dell’arrotondamento dei numeri. Funziona con MLX nativo e con i modelli GGUF che includono una testa MTP addestrata (caricati con questa impostazione attiva)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学習済みMTPヘッドまたは一致するテキストを使い、対応モデルを高速化します。数値の丸めにより、通常の生成とはテキストがわずかに異なる場合があります。ネイティブ MLX が必要です。"
+            "value": "学習済みMTPヘッドまたは一致するテキストを使い、対応モデルを高速化します。数値の丸めにより、通常の生成とはテキストがわずかに異なる場合があります。ネイティブ MLX と、学習済みMTPヘッドを含む GGUF モデル（この設定をオンにして読み込んだもの）で動作します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "학습된 MTP 헤드 또는 일치하는 텍스트를 사용하여 지원 모델의 속도를 높입니다. 숫자 반올림으로 인해 일반 생성과 텍스트가 약간 다를 수 있습니다. 네이티브 MLX가 필요합니다."
+            "value": "학습된 MTP 헤드 또는 일치하는 텍스트를 사용하여 지원 모델의 속도를 높입니다. 숫자 반올림으로 인해 일반 생성과 텍스트가 약간 다를 수 있습니다. 네이티브 MLX 및 학습된 MTP 헤드가 포함된 GGUF 모델(이 설정을 켠 상태로 불러온 경우)에서 작동합니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versnelt ondersteunde modellen met getrainde MTP-koppen of overeenkomende tekst. Door afronding van getallen kan de tekst iets afwijken van normale generatie. Vereist native MLX."
+            "value": "Versnelt ondersteunde modellen met getrainde MTP-koppen of overeenkomende tekst. Door afronding van getallen kan de tekst iets afwijken van normale generatie. Werkt met native MLX en met GGUF-modellen met een getrainde MTP-kop (geladen terwijl deze instelling aan staat)."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przyspiesza obsługiwane modele dzięki wytrenowanym głowicom MTP lub pasującemu tekstowi. Z powodu zaokrąglania liczb tekst może nieznacznie różnić się od zwykłego generowania. Wymaga natywnego MLX."
+            "value": "Przyspiesza obsługiwane modele dzięki wytrenowanym głowicom MTP lub pasującemu tekstowi. Z powodu zaokrąglania liczb tekst może nieznacznie różnić się od zwykłego generowania. Działa z natywnym MLX oraz z modelami GGUF zawierającymi wytrenowaną głowicę MTP (wczytanymi przy włączonym ustawieniu)."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acelera modelos compatíveis usando cabeças MTP treinadas ou texto correspondente. O texto pode diferir um pouco da geração normal devido ao arredondamento de números. Requer MLX nativo."
+            "value": "Acelera modelos compatíveis usando cabeças MTP treinadas ou texto correspondente. O texto pode diferir um pouco da geração normal devido ao arredondamento de números. Funciona com MLX nativo e com modelos GGUF que incluem uma cabeça MTP treinada (carregados com este ajuste ativado)."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ускоряет поддерживаемые модели с помощью обученных голов MTP или совпадающего текста. Из-за округления чисел текст может немного отличаться от обычной генерации. Требуется нативный MLX."
+            "value": "Ускоряет поддерживаемые модели с помощью обученных голов MTP или совпадающего текста. Из-за округления чисел текст может немного отличаться от обычной генерации. Работает с нативным MLX и с моделями GGUF, у которых есть обученная голова MTP (загруженными при включённом параметре)."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เพิ่มความเร็วให้โมเดลที่รองรับด้วยหัว MTP ที่ผ่านการฝึกหรือข้อความที่ตรงกัน ข้อความอาจต่างจากการสร้างตามปกติเล็กน้อยเนื่องจากการปัดเศษตัวเลข ต้องใช้ MLX แบบเนทีฟ"
+            "value": "เพิ่มความเร็วให้โมเดลที่รองรับด้วยหัว MTP ที่ผ่านการฝึกหรือข้อความที่ตรงกัน ข้อความอาจต่างจากการสร้างตามปกติเล็กน้อยเนื่องจากการปัดเศษตัวเลข ใช้ได้กับ MLX แบบเนทีฟ และกับโมเดล GGUF ที่มีหัว MTP ที่ผ่านการฝึก (โหลดขณะเปิดการตั้งค่านี้)"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eğitilmiş MTP başlıkları veya eşleşen metin kullanarak desteklenen modelleri hızlandırır. Sayılar yuvarlandığı için metin normal üretimden biraz farklı olabilir. Yerel MLX gerektirir."
+            "value": "Eğitilmiş MTP başlıkları veya eşleşen metin kullanarak desteklenen modelleri hızlandırır. Sayılar yuvarlandığı için metin normal üretimden biraz farklı olabilir. Yerel MLX ile ve eğitilmiş MTP başlığı içeren GGUF modelleriyle çalışır (bu ayar açıkken yüklendiğinde)."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Прискорює підтримувані моделі за допомогою навчених голів MTP або відповідного тексту. Через округлення чисел текст може трохи відрізнятися від звичайної генерації. Потрібен нативний MLX."
+            "value": "Прискорює підтримувані моделі за допомогою навчених голів MTP або відповідного тексту. Через округлення чисел текст може трохи відрізнятися від звичайної генерації. Працює з нативним MLX і з моделями GGUF, що мають навчену голову MTP (завантаженими з увімкненим параметром)."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tăng tốc các mô hình được hỗ trợ bằng các đầu MTP đã huấn luyện hoặc văn bản trùng khớp. Văn bản có thể hơi khác so với cách tạo thông thường do làm tròn số. Yêu cầu MLX gốc."
+            "value": "Tăng tốc các mô hình được hỗ trợ bằng các đầu MTP đã huấn luyện hoặc văn bản trùng khớp. Văn bản có thể hơi khác so với cách tạo thông thường do làm tròn số. Hoạt động với MLX gốc và với các mô hình GGUF có đầu MTP đã huấn luyện (được tải khi bật cài đặt này)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用训练过的 MTP 预测头或匹配文本来加速支持的模型。由于数值舍入，生成的文本可能与普通解码略有不同。需要原生 MLX。"
+            "value": "使用训练过的 MTP 预测头或匹配文本来加速支持的模型。由于数值舍入，生成的文本可能与普通解码略有不同。适用于原生 MLX，以及包含训练过的 MTP 预测头的 GGUF 模型（需在开启此设置时加载）。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用訓練過的 MTP 預測頭或相符文字來加速支援的模型。由於數值四捨五入，產生的文字可能與一般解碼略有不同。需要原生 MLX。"
+            "value": "使用訓練過的 MTP 預測頭或相符文字來加速支援的模型。由於數值四捨五入，產生的文字可能與一般解碼略有不同。適用於原生 MLX，以及包含訓練過的 MTP 預測頭的 GGUF 模型（需在開啟此設定時載入）。"
           }
         }
       }
@@ -267762,6 +268098,908 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "The model's files could not be read while it was answering, for example because their disk was disconnected. This answer is incomplete. Load the model again to continue.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Dateien des Modells konnten während der Antwort nicht gelesen werden, zum Beispiel weil ihr Laufwerk getrennt wurde. Diese Antwort ist unvollständig. Lade das Modell erneut, um fortzufahren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model's files could not be read while it was answering, for example because their disk was disconnected. This answer is incomplete. Load the model again to continue."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron leer los archivos del modelo mientras respondía, por ejemplo porque se desconectó su disco. Esta respuesta está incompleta. Vuelve a cargar el modelo para continuar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers du modèle n’ont pas pu être lus pendant sa réponse, par exemple parce que leur disque a été déconnecté. Cette réponse est incomplète. Chargez à nouveau le modèle pour continuer."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जवाब देते समय मॉडल की फ़ाइलें पढ़ी नहीं जा सकीं, उदाहरण के लिए क्योंकि उनकी डिस्क डिस्कनेक्ट हो गई थी। यह जवाब अधूरा है। जारी रखने के लिए मॉडल को फिर से लोड करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File model tidak dapat dibaca saat model menjawab, misalnya karena disknya terputus. Jawaban ini tidak lengkap. Muat model lagi untuk melanjutkan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stato possibile leggere i file del modello durante la risposta, ad esempio perché il loro disco è stato scollegato. Questa risposta è incompleta. Carica di nuovo il modello per continuare."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "応答中にモデルのファイルを読み込めませんでした（ディスクが取り外された場合など）。この回答は不完全です。続けるにはモデルをもう一度読み込んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답하는 동안 모델 파일을 읽을 수 없었습니다(예: 디스크 연결이 끊어진 경우). 이 답변은 완전하지 않습니다. 계속하려면 모델을 다시 로드하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De bestanden van het model konden tijdens het antwoord niet worden gelezen, bijvoorbeeld omdat hun schijf is losgekoppeld. Dit antwoord is onvolledig. Laad het model opnieuw om verder te gaan."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się odczytać plików modelu podczas odpowiedzi, na przykład z powodu odłączenia ich dysku. Ta odpowiedź jest niepełna. Wczytaj model ponownie, aby kontynuować."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler os arquivos do modelo enquanto ele respondia, por exemplo porque o disco foi desconectado. Esta resposta está incompleta. Carregue o modelo novamente para continuar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать файлы модели во время ответа, например потому что их диск был отключён. Этот ответ неполный. Загрузите модель снова, чтобы продолжить."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่สามารถอ่านไฟล์ของโมเดลได้ระหว่างที่กำลังตอบ เช่น เพราะดิสก์ถูกถอดออก คำตอบนี้ไม่สมบูรณ์ โหลดโมเดลอีกครั้งเพื่อดำเนินการต่อ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model yanıt verirken dosyaları okunamadı; örneğin diskinin bağlantısı kesilmiş olabilir. Bu yanıt eksik. Devam etmek için modeli yeniden yükleyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося прочитати файли моделі під час відповіді, наприклад тому, що їхній диск було від’єднано. Ця відповідь неповна. Завантажте модель знову, щоб продовжити."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể đọc các tệp của mô hình trong khi mô hình đang trả lời, ví dụ vì ổ đĩa của chúng đã bị ngắt kết nối. Câu trả lời này chưa đầy đủ. Hãy tải lại mô hình để tiếp tục."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型回答时无法读取其文件，例如因为所在磁盘已断开连接。此回答不完整。请重新载入模型以继续。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型回答時無法讀取其檔案，例如因為所在磁碟已中斷連線。此回答不完整。請重新載入模型以繼續。"
+          }
+        }
+      }
+    },
+    "The reasoning of a finished reply is not sent again, so it leaves the count when the reply ends.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Überlegungen einer fertigen Antwort werden nicht erneut gesendet und fallen daher aus der Zählung, sobald die Antwort endet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El razonamiento de una respuesta terminada no se vuelve a enviar, así que sale del recuento cuando termina la respuesta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le raisonnement d’une réponse terminée n’est pas renvoyé : il sort du décompte quand la réponse se termine."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पूरे हो चुके उत्तर का तर्क दोबारा नहीं भेजा जाता, इसलिए उत्तर समाप्त होते ही वह गिनती से हट जाता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penalaran dari balasan yang selesai tidak dikirim lagi, jadi penalaran itu keluar dari hitungan saat balasan berakhir."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il ragionamento di una risposta conclusa non viene inviato di nuovo, quindi esce dal conteggio quando la risposta termina."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了した返答の推論は再送されないため、返答が終わるとカウントから外れます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끝난 답변의 추론은 다시 보내지 않으므로 답변이 끝나면 집계에서 빠집니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De redenering van een voltooid antwoord wordt niet opnieuw verzonden en valt dus uit de telling zodra het antwoord klaar is."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozumowanie zakończonej odpowiedzi nie jest wysyłane ponownie, więc po zakończeniu odpowiedzi znika z licznika."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O raciocínio de uma resposta concluída não é enviado de novo, por isso sai da contagem quando a resposta termina."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рассуждение завершённого ответа не отправляется повторно, поэтому оно выходит из счёта, когда ответ закончен."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การให้เหตุผลของคำตอบที่เสร็จแล้วจะไม่ถูกส่งซ้ำ จึงออกจากการนับเมื่อคำตอบจบลง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamamlanan bir yanıtın akıl yürütmesi yeniden gönderilmez; bu yüzden yanıt bittiğinde sayımdan çıkar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Міркування завершеної відповіді не надсилається повторно, тому воно виходить із підрахунку, коли відповідь закінчено."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phần suy luận của một câu trả lời đã xong không được gửi lại, nên nó rời khỏi số đếm khi câu trả lời kết thúc."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成回复的推理不会再次发送，因此回复结束时会从计数中移除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成回覆的推理不會再次傳送，因此回覆結束時會從計數中移除。"
+          }
+        }
+      }
+    },
+    "The requested %@-token GGUF context needs about %@ GB of KV memory, but the current safe budget is %@ GB. Choose Automatic or a smaller GGUF context in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрошенному контексту GGUF в %@ токенов нужно около %@ ГБ памяти KV, а текущий безопасный бюджет — %@ ГБ. Выберите «Автоматически» или меньший контекст GGUF в Настройках."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der angeforderte GGUF-Kontext mit %@ Tokens braucht etwa %@ GB KV-Speicher, das aktuelle sichere Budget beträgt aber %@ GB. Wähle in den Einstellungen „Automatisch“ oder einen kleineren GGUF-Kontext."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El contexto GGUF solicitado de %@ tokens necesita unos %@ GB de memoria KV, pero el presupuesto seguro actual es de %@ GB. Elige Automático o un contexto GGUF más pequeño en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le contexte GGUF demandé de %@ jetons nécessite environ %@ Go de mémoire KV, mais le budget sûr actuel est de %@ Go. Choisissez Automatique ou un contexte GGUF plus petit dans les Réglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il contesto GGUF richiesto di %@ token richiede circa %@ GB di memoria KV, ma il budget sicuro attuale è di %@ GB. Scegli Automatico o un contesto GGUF più piccolo nelle Impostazioni."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O contexto GGUF solicitado de %@ tokens precisa de cerca de %@ GB de memória KV, mas o orçamento seguro atual é de %@ GB. Escolha Automático ou um contexto GGUF menor nos Ajustes."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De gevraagde GGUF-context van %@ tokens heeft ongeveer %@ GB KV-geheugen nodig, maar het huidige veilige budget is %@ GB. Kies Automatisch of een kleinere GGUF-context in Instellingen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żądany kontekst GGUF o długości %@ tokenów potrzebuje około %@ GB pamięci KV, a obecny bezpieczny budżet to %@ GB. Wybierz Automatycznie lub mniejszy kontekst GGUF w Ustawieniach."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запитаному контексту GGUF на %@ токенів потрібно близько %@ ГБ пам’яті KV, а поточний безпечний бюджет — %@ ГБ. Виберіть «Автоматично» або менший контекст GGUF у Параметрах."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İstenen %@ tokenlik GGUF bağlamı yaklaşık %@ GB KV belleği gerektiriyor, ancak mevcut güvenli bütçe %@ GB. Ayarlar'da Otomatik'i veya daha küçük bir GGUF bağlamını seçin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求的 %@ 个词元的 GGUF 上下文需要约 %@ GB KV 内存，但当前安全预算为 %@ GB。请在设置中选择“自动”或更小的 GGUF 上下文。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請求的 %@ 個詞元的 GGUF 上下文需要約 %@ GB KV 記憶體，但目前安全預算為 %@ GB。請在設定中選擇「自動」或更小的 GGUF 上下文。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要求された %@ トークンの GGUF コンテキストには約 %@ GB の KV メモリが必要ですが、現在の安全な予算は %@ GB です。設定で「自動」またはより小さい GGUF コンテキストを選択してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "요청한 %@ 토큰 GGUF 컨텍스트에는 약 %@ GB의 KV 메모리가 필요하지만 현재 안전 예산은 %@ GB입니다. 설정에서 ‘자동’ 또는 더 작은 GGUF 컨텍스트를 선택하세요."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अनुरोधित %@-टोकन GGUF संदर्भ को लगभग %@ GB KV मेमोरी चाहिए, लेकिन वर्तमान सुरक्षित बजट %@ GB है। सेटिंग्स में स्वचालित या छोटा GGUF संदर्भ चुनें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konteks GGUF %@ token yang diminta memerlukan sekitar %@ GB memori KV, tetapi anggaran aman saat ini %@ GB. Pilih Otomatis atau konteks GGUF yang lebih kecil di Pengaturan."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ngữ cảnh GGUF %@ token được yêu cầu cần khoảng %@ GB bộ nhớ KV, nhưng ngân sách an toàn hiện tại là %@ GB. Hãy chọn Tự động hoặc ngữ cảnh GGUF nhỏ hơn trong Cài đặt."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บริบท GGUF %@ โทเค็นที่ขอต้องใช้หน่วยความจำ KV ประมาณ %@ GB แต่งบประมาณที่ปลอดภัยตอนนี้คือ %@ GB เลือกอัตโนมัติหรือบริบท GGUF ที่เล็กลงในการตั้งค่า"
+          }
+        }
+      }
+    },
+    "This model does not fit this Mac's GPU memory: the weights and working buffers need about %@ GB, and this Mac allows %@ GB. A smaller context cannot help; choose a smaller model.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта модель не помещается в память GPU этого Mac: весам и рабочим буферам нужно около %@ ГБ, а этот Mac допускает %@ ГБ. Меньший контекст не поможет; выберите модель поменьше."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Modell passt nicht in den GPU-Speicher dieses Mac: Gewichte und Arbeitspuffer brauchen etwa %@ GB, dieser Mac erlaubt %@ GB. Ein kleinerer Kontext hilft nicht; wähle ein kleineres Modell."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este modelo no cabe en la memoria de GPU de este Mac: los pesos y los búferes de trabajo necesitan unos %@ GB, y este Mac permite %@ GB. Un contexto más pequeño no ayuda; elige un modelo más pequeño."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce modèle ne tient pas dans la mémoire GPU de ce Mac : les poids et les tampons de travail nécessitent environ %@ Go, et ce Mac autorise %@ Go. Un contexte plus petit n’y change rien ; choisissez un modèle plus petit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo modello non entra nella memoria GPU di questo Mac: pesi e buffer di lavoro richiedono circa %@ GB e questo Mac consente %@ GB. Un contesto più piccolo non aiuta; scegli un modello più piccolo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este modelo não cabe na memória de GPU deste Mac: os pesos e os buffers de trabalho precisam de cerca de %@ GB, e este Mac permite %@ GB. Um contexto menor não ajuda; escolha um modelo menor."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit model past niet in het GPU-geheugen van deze Mac: de gewichten en werkbuffers hebben ongeveer %@ GB nodig en deze Mac staat %@ GB toe. Een kleinere context helpt niet; kies een kleiner model."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten model nie mieści się w pamięci GPU tego Maca: wagi i bufory robocze potrzebują około %@ GB, a ten Mac pozwala na %@ GB. Mniejszy kontekst nie pomoże; wybierz mniejszy model."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця модель не вміщується в пам’ять GPU цього Mac: вагам і робочим буферам потрібно близько %@ ГБ, а цей Mac дозволяє %@ ГБ. Менший контекст не допоможе; виберіть меншу модель."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu model bu Mac'in GPU belleğine sığmıyor: ağırlıklar ve çalışma arabellekleri yaklaşık %@ GB gerektiriyor, bu Mac ise %@ GB'a izin veriyor. Daha küçük bir bağlam işe yaramaz; daha küçük bir model seçin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此模型放不进这台 Mac 的 GPU 内存：权重和工作缓冲区需要约 %@ GB，而这台 Mac 只允许 %@ GB。更小的上下文也无济于事；请选择更小的模型。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此模型放不進這台 Mac 的 GPU 記憶體：權重和工作緩衝區需要約 %@ GB，而這台 Mac 只允許 %@ GB。更小的上下文也無濟於事；請選擇更小的模型。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このモデルはこの Mac の GPU メモリに収まりません: 重みと作業バッファに約 %@ GB 必要ですが、この Mac で使えるのは %@ GB です。コンテキストを小さくしても解決しません。より小さいモデルを選択してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 모델은 이 Mac의 GPU 메모리에 맞지 않습니다. 가중치와 작업 버퍼에 약 %@ GB가 필요하지만 이 Mac은 %@ GB까지 허용합니다. 컨텍스트를 줄여도 도움이 되지 않으니 더 작은 모델을 선택하세요."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह मॉडल इस Mac की GPU मेमोरी में नहीं समाता: वेट्स और कार्य बफ़र को लगभग %@ GB चाहिए, और यह Mac %@ GB की अनुमति देता है। छोटा संदर्भ मदद नहीं कर सकता; छोटा मॉडल चुनें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model ini tidak muat di memori GPU Mac ini: bobot dan buffer kerja memerlukan sekitar %@ GB, sedangkan Mac ini mengizinkan %@ GB. Konteks yang lebih kecil tidak membantu; pilih model yang lebih kecil."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mô hình này không vừa bộ nhớ GPU của máy Mac này: trọng số và bộ đệm làm việc cần khoảng %@ GB, còn máy Mac này cho phép %@ GB. Ngữ cảnh nhỏ hơn không giúp được; hãy chọn mô hình nhỏ hơn."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "โมเดลนี้ไม่พอดีกับหน่วยความจำ GPU ของ Mac เครื่องนี้: น้ำหนักและบัฟเฟอร์การทำงานต้องใช้ประมาณ %@ GB แต่ Mac เครื่องนี้อนุญาต %@ GB บริบทที่เล็กลงไม่ช่วย เลือกโมเดลที่เล็กลง"
+          }
+        }
+      }
+    },
+    "Reduced from %@: a larger window does not fit this Mac's GPU memory with this model.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уменьшено с %@: больший контекст с этой моделью не помещается в память GPU этого Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von %@ verkleinert: Ein größeres Fenster passt mit diesem Modell nicht in den GPU-Speicher dieses Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reducido desde %@: una ventana mayor no cabe en la memoria de GPU de este Mac con este modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réduit depuis %@ : une fenêtre plus grande ne tient pas dans la mémoire GPU de ce Mac avec ce modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridotto da %@: una finestra più grande non entra nella memoria GPU di questo Mac con questo modello."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reduzido de %@: uma janela maior não cabe na memória de GPU deste Mac com este modelo."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verkleind van %@: een groter venster past met dit model niet in het GPU-geheugen van deze Mac."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmniejszono z %@: większe okno nie mieści się z tym modelem w pamięci GPU tego Maca."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зменшено з %@: більший контекст із цією моделлю не вміщується в пам’ять GPU цього Mac."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ değerinden küçültüldü: daha büyük bir pencere bu modelle bu Mac'in GPU belleğine sığmıyor."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从 %@ 缩小：使用此模型时，更大的窗口放不进这台 Mac 的 GPU 内存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已從 %@ 縮小：使用此模型時，更大的視窗放不進這台 Mac 的 GPU 記憶體。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ から縮小しました: このモデルでは、より大きいウインドウはこの Mac の GPU メモリに収まりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에서 줄었습니다: 이 모델로는 더 큰 창이 이 Mac의 GPU 메모리에 맞지 않습니다."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ से घटाया गया: इस मॉडल के साथ बड़ी विंडो इस Mac की GPU मेमोरी में नहीं समाती।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dikurangi dari %@: jendela yang lebih besar tidak muat di memori GPU Mac ini dengan model ini."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã giảm từ %@: cửa sổ lớn hơn không vừa bộ nhớ GPU của máy Mac này với mô hình này."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลดลงจาก %@: หน้าต่างที่ใหญ่กว่านี้ไม่พอดีกับหน่วยความจำ GPU ของ Mac เครื่องนี้เมื่อใช้โมเดลนี้"
+          }
+        }
+      }
+    },
+    "By this estimate the model does not fit this Mac's GPU memory: the weights and working buffers need about %@, and this Mac allows %@. A smaller context cannot help, and Load anyway will most likely fail.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По этой оценке модель не помещается в память GPU этого Mac: весам и рабочим буферам нужно около %@, а этот Mac допускает %@. Меньший контекст не поможет, и загрузка, скорее всего, закончится ошибкой, даже если выбрать «Загрузить всё равно»."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dieser Schätzung passt das Modell nicht in den GPU-Speicher dieses Mac: Gewichte und Arbeitspuffer brauchen etwa %@, dieser Mac erlaubt %@. Ein kleinerer Kontext hilft nicht, und „Trotzdem laden“ schlägt sehr wahrscheinlich fehl."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Según esta estimación, el modelo no cabe en la memoria de GPU de este Mac: los pesos y los búferes de trabajo necesitan unos %@, y este Mac permite %@. Un contexto más pequeño no ayuda y «Cargar de todos modos» probablemente fallará."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selon cette estimation, le modèle ne tient pas dans la mémoire GPU de ce Mac : les poids et les tampons de travail nécessitent environ %@, et ce Mac autorise %@. Un contexte plus petit n’y change rien, et « Charger quand même » échouera très probablement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secondo questa stima il modello non entra nella memoria GPU di questo Mac: pesi e buffer di lavoro richiedono circa %@ e questo Mac consente %@. Un contesto più piccolo non aiuta e «Carica comunque» molto probabilmente non riuscirà."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por esta estimativa, o modelo não cabe na memória de GPU deste Mac: os pesos e os buffers de trabalho precisam de cerca de %@, e este Mac permite %@. Um contexto menor não ajuda, e «Carregar mesmo assim» provavelmente falhará."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volgens deze schatting past het model niet in het GPU-geheugen van deze Mac: de gewichten en werkbuffers hebben ongeveer %@ nodig en deze Mac staat %@ toe. Een kleinere context helpt niet en ‘Toch laden’ mislukt zeer waarschijnlijk."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Według tego oszacowania model nie mieści się w pamięci GPU tego Maca: wagi i bufory robocze potrzebują około %@, a ten Mac pozwala na %@. Mniejszy kontekst nie pomoże, a „Załaduj mimo to” najpewniej się nie powiedzie."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За цією оцінкою модель не вміщується в пам’ять GPU цього Mac: вагам і робочим буферам потрібно близько %@, а цей Mac дозволяє %@. Менший контекст не допоможе, і «Завантажити все одно», найімовірніше, завершиться помилкою."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu tahmine göre model bu Mac'in GPU belleğine sığmıyor: ağırlıklar ve çalışma arabellekleri yaklaşık %@ gerektiriyor, bu Mac ise %@ izin veriyor. Daha küçük bir bağlam işe yaramaz ve “Yine de yükle” büyük olasılıkla başarısız olur."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按此估算，模型放不进这台 Mac 的 GPU 内存：权重和工作缓冲区需要约 %@，而这台 Mac 只允许 %@。更小的上下文也无济于事，“仍要加载”很可能会失败。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按此估算，模型放不進這台 Mac 的 GPU 記憶體：權重和工作緩衝區需要約 %@，而這台 Mac 只允許 %@。更小的上下文也無濟於事，「仍要載入」很可能會失敗。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この見積もりでは、モデルはこの Mac の GPU メモリに収まりません: 重みと作業バッファに約 %@ 必要ですが、この Mac で使えるのは %@ です。コンテキストを小さくしても解決せず、「それでも読み込む」はおそらく失敗します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 추정으로는 모델이 이 Mac의 GPU 메모리에 맞지 않습니다. 가중치와 작업 버퍼에 약 %@가 필요하지만 이 Mac은 %@까지 허용합니다. 컨텍스트를 줄여도 도움이 되지 않으며 ‘계속 로드’는 실패할 가능성이 높습니다."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस अनुमान के अनुसार मॉडल इस Mac की GPU मेमोरी में नहीं समाता: वेट्स और कार्य बफ़र को लगभग %@ चाहिए, और यह Mac %@ की अनुमति देता है। छोटा संदर्भ मदद नहीं कर सकता, और “फिर भी लोड करें” संभवतः विफल होगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menurut perkiraan ini, model tidak muat di memori GPU Mac ini: bobot dan buffer kerja memerlukan sekitar %@, sedangkan Mac ini mengizinkan %@. Konteks yang lebih kecil tidak membantu, dan “Tetap muat” kemungkinan besar akan gagal."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theo ước tính này, mô hình không vừa bộ nhớ GPU của máy Mac này: trọng số và bộ đệm làm việc cần khoảng %@, còn máy Mac này cho phép %@. Ngữ cảnh nhỏ hơn không giúp được, và “Vẫn tải” rất có thể sẽ thất bại."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตามการประมาณนี้ โมเดลไม่พอดีกับหน่วยความจำ GPU ของ Mac เครื่องนี้: น้ำหนักและบัฟเฟอร์การทำงานต้องใช้ประมาณ %@ แต่ Mac เครื่องนี้อนุญาต %@ บริบทที่เล็กลงไม่ช่วย และ “โหลดต่อไป” มีแนวโน้มจะล้มเหลว"
+          }
+        }
+      }
+    },
+    "Load anyway loads a window of about %@ tokens: a larger one does not fit this Mac's GPU memory with this model.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С «Загрузить всё равно» контекст будет около %@ токенов: больший с этой моделью не помещается в память GPU этого Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Trotzdem laden“ lädt ein Fenster von etwa %@ Tokens: Ein größeres passt mit diesem Modell nicht in den GPU-Speicher dieses Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Cargar de todos modos» carga una ventana de unos %@ tokens: una mayor no cabe en la memoria de GPU de este Mac con este modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Charger quand même » charge une fenêtre d’environ %@ jetons : une plus grande ne tient pas dans la mémoire GPU de ce Mac avec ce modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Carica comunque» carica una finestra di circa %@ token: una più grande non entra nella memoria GPU di questo Mac con questo modello."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Carregar mesmo assim» carrega uma janela de cerca de %@ tokens: uma maior não cabe na memória de GPU deste Mac com este modelo."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘Toch laden’ laadt een venster van ongeveer %@ tokens: een groter past met dit model niet in het GPU-geheugen van deze Mac."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Załaduj mimo to” załaduje okno o długości około %@ tokenów: większe nie mieści się z tym modelem w pamięci GPU tego Maca."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Завантажити все одно» завантажить контекст приблизно на %@ токенів: більший із цією моделлю не вміщується в пам’ять GPU цього Mac."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Yine de yükle” yaklaşık %@ tokenlik bir pencere yükler: daha büyüğü bu modelle bu Mac'in GPU belleğine sığmıyor."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“仍要加载”会加载约 %@ 个词元的窗口：使用此模型时，更大的窗口放不进这台 Mac 的 GPU 内存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「仍要載入」會載入約 %@ 個詞元的視窗：使用此模型時，更大的視窗放不進這台 Mac 的 GPU 記憶體。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「それでも読み込む」では約 %@ トークンのウインドウを読み込みます: このモデルでは、より大きいウインドウはこの Mac の GPU メモリに収まりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘계속 로드’는 약 %@ 토큰 창을 로드합니다. 이 모델로는 더 큰 창이 이 Mac의 GPU 메모리에 맞지 않습니다."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“फिर भी लोड करें” लगभग %@ टोकन की विंडो लोड करता है: इस मॉडल के साथ बड़ी विंडो इस Mac की GPU मेमोरी में नहीं समाती।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Tetap muat” memuat jendela sekitar %@ token: jendela yang lebih besar tidak muat di memori GPU Mac ini dengan model ini."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Vẫn tải” tải cửa sổ khoảng %@ token: cửa sổ lớn hơn không vừa bộ nhớ GPU của máy Mac này với mô hình này."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“โหลดต่อไป” จะโหลดหน้าต่างประมาณ %@ โทเค็น: หน้าต่างที่ใหญ่กว่านี้ไม่พอดีกับหน่วยความจำ GPU ของ Mac เครื่องนี้เมื่อใช้โมเดลนี้"
+          }
+        }
+      }
+    },
+    "Too big for this Mac's GPU": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слишком большой для GPU этого Mac"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu groß für die GPU dieses Mac"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiado grande para la GPU de este Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trop gros pour le GPU de ce Mac"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Troppo grande per la GPU di questo Mac"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande demais para a GPU deste Mac"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te groot voor de GPU van deze Mac"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za duży na GPU tego Maca"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завеликий для GPU цього Mac"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu Mac'in GPU'su için çok büyük"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对这台 Mac 的 GPU 来说太大了"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對這台 Mac 的 GPU 來說太大了"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac の GPU には大きすぎます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac의 GPU에는 너무 큽니다"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस Mac के GPU के लिए बहुत बड़ा"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terlalu besar untuk GPU Mac ini"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quá lớn cho GPU của máy Mac này"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใหญ่เกินไปสำหรับ GPU ของ Mac เครื่องนี้"
           }
         }
       }

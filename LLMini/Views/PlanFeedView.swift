@@ -887,6 +887,11 @@ struct FeedLiveThinking: View {
             finished = thought
             return
         }
+        // The pass owns the clock: a view made again when the chat is opened
+        // again shows the time the thought has really taken.
+        if let started = FeedLiveThinkingPolicy.startedAt(stream?()), abs(started.timeIntervalSince(startedAt)) >= 0.5 {
+            startedAt = started
+        }
         let tail = ThoughtExcerpt.liveText(AssistantReasoningText.value(parsed))
         if tail.settled != settled { settled = tail.settled }
         if tail.writing != writing { writing = tail.writing }
@@ -910,6 +915,13 @@ extension EnvironmentValues {
 
 enum FeedLiveThinkingPolicy {
     /// The stream is writing a tool call: the thought before it has ended.
+    /// When the open thought began, from the pass that writes it; nil before its first token.
+    static func startedAt(_ snapshot: GenerationTokenProgress.Snapshot?,
+                          now: Date = .now, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Date? {
+        guard let started = snapshot?.reasoningStartedAt else { return nil }
+        return now.addingTimeInterval(-max(0, uptime - started))
+    }
+
     static func leftThought(_ snapshot: GenerationTokenProgress.Snapshot?) -> Bool {
         if case .tool = snapshot?.channel { return true }
         return false

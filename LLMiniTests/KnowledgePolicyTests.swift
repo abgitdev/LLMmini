@@ -187,7 +187,11 @@ final class KnowledgePolicyTests: XCTestCase {
         let noSuspension = String(engine[finalFence.upperBound..<token.lowerBound])
         XCTAssertNil(noSuspension.range(of: #"\bawait\s+"#, options: .regularExpression))
         XCTAssertNil(noSuspension.range(of: #"\bTask\s*[({.]"#, options: .regularExpression))
-        let tailWait = try XCTUnwrap(engine.range(of: "iteratorParameters.prefillStepSize = try await memoryRecovery.prepareWhenAvailable", range: token.upperBound..<engine.endIndex))
+        let tailWait = try XCTUnwrap(engine.range(of: "admitted: try await memoryRecovery.prepareWhenAvailable(cache: &live.cache", range: token.upperBound..<engine.endIndex))
+        // The tail admission is the argument of the iterator's prefill step.
+        let tailAssignment = try XCTUnwrap(engine.range(of: "iteratorParameters.prefillStepSize = MLXPromptSafetyPolicy.iteratorPrefillStepTokens(",
+            options: .backwards, range: token.upperBound..<tailWait.lowerBound))
+        XCTAssertTrue(engine[tailAssignment.upperBound..<tailWait.lowerBound].allSatisfy(\.isWhitespace))
         let tailToken = try XCTUnwrap(engine.range(of: "let iterator = try MLX.withError { try TokenIterator(", range: tailWait.upperBound..<engine.endIndex))
         let tailFence = try XCTUnwrap(engine.range(of: "try await validateInput?()", options: .backwards, range: tailWait.upperBound..<tailToken.lowerBound))
         XCTAssertNil(engine[tailFence.upperBound..<tailToken.lowerBound].range(of: #"\bawait\s+"#, options: .regularExpression))

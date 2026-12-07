@@ -17,7 +17,7 @@ as this document. External user-selected model weights are not distributed here.
 
 | Component | Version / immutable revision | License / source notice |
 | --- | --- | --- |
-| Embedded llama.cpp / ggml | b12855; `9a278b02b83d476d7c9758c8c91e32392f896e66` | MIT; retained notice below |
+| Embedded llama.cpp / ggml | b13024; `2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737` | MIT; retained notice below |
 | MLX Swift | 0.33.0; `7ede4fd6d05f63305c1c0ebf4f8c1909a637c574` | [MIT](https://github.com/ml-explore/mlx-swift/blob/7ede4fd6d05f63305c1c0ebf4f8c1909a637c574/LICENSE) |
 | MLXLMCommon, MLXLLM, MLXVLM and MLXEmbedders | modified local base `65be34c64237c0b5da348169d3a9b59f37453fe2`; selected upstream fixes through `f0d615017f3f5117df2d0c435a02836404b2e690` | [MIT](https://github.com/ml-explore/mlx-swift-lm/blob/65be34c64237c0b5da348169d3a9b59f37453fe2/LICENSE) |
 | OpenComputerUseKit | modified local library/test subset; `f238d1bc85b53bd785d2618d4fbb5d2402207c7a` | [MIT](https://github.com/QwenLM/open-computer-use/blob/f238d1bc85b53bd785d2618d4fbb5d2402207c7a/LICENSE) |
@@ -37,7 +37,7 @@ as this document. External user-selected model weights are not distributed here.
 ## llama.cpp
 
 LLMmini embeds a binary built from `ggml-org/llama.cpp` commit
-`9a278b02b83d476d7c9758c8c91e32392f896e66`.
+`2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737`.
 
 MIT License
 
@@ -104,6 +104,12 @@ SOFTWARE.
 Modified local source based on `65be34c64237c0b5da348169d3a9b59f37453fe2`,
 with selected upstream fixes through
 `f0d615017f3f5117df2d0c435a02836404b2e690`.
+Qwen4 MoE support is ported from upstream pull request #870 at
+`f0472b6558b7929ccdb427f7a3b4c81401d774d5`, not yet merged upstream.
+See [the upstream pull request](https://github.com/ml-explore/mlx-swift-lm/pull/870)
+and [the pinned revision](https://github.com/ml-explore/mlx-swift-lm/commit/f0472b6558b7929ccdb427f7a3b4c81401d774d5).
+The ported Qwen4 model implementation carries the source notice
+Copyright © 2026 Apple Inc. The MIT terms below apply.
 Exact local changes and the upstream decisions are recorded in
 `Packages/LocalMLXLM/LLMINI_PROVENANCE.json`. MIT.
 
@@ -1094,6 +1100,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Local modification, P2-H (2026-10-29): `ChatTemplateRenderer.swift` adds a shared recursive Jinja conversion for Foundation JSON nulls and boxed Swift optionals, preserving boolean values and rejecting non-finite numbers that cannot be represented as JSON. `Tokenizer.swift` uses it for messages, tools, extra context and token metadata. The pinned swift-jinja dependency is unchanged. Regression coverage uses all 28 BlenderMCP 1.30.0 tools through native Qwen and GGUF templates.
 
+Local modification: `Tokenizer.swift` registers the `Qwen3_5Tokenizer` class name with the same BPE implementation as `Qwen2Tokenizer` and `TokenizersBackend`.
+
+Local modification: `ChatTemplateRenderer.swift` renames a template variable that shares its name with a block tag (`call`, `filter`, `generation`, `macro`), such as Qwen4's `{% for call in … %}`, to an unused name before compiling, because the pinned swift-jinja 2.3.6 cannot parse it, and `Tokenizer.swift` compiles templates through the same rewrite; templates without such a variable are unchanged.
+
 local source tree `bade3c4a96ae0e27bc59624b58d54d023d73ee88`; modified vendored subset, no upstream release tag recorded. Apache-2.0.
 
 ```text
@@ -1630,12 +1640,12 @@ macOS 26 / iOS 26 headers; bundled in MLX Swift 0.33.0. Apache-2.0.
 ## Additional components embedded in llama.cpp
 
 These components are compiled into `llama.framework` from the same pinned
-llama.cpp b12855 source (`9a278b02b83d476d7c9758c8c91e32392f896e66`).
+llama.cpp b13024 source (`2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737`).
 Their component notices supplement the llama.cpp MIT notice above.
 
 ### xxHash — BSD-2-Clause
 
-From [`vendor/hash/xxhash/xxhash.h`](https://github.com/ggml-org/llama.cpp/blob/9a278b02b83d476d7c9758c8c91e32392f896e66/vendor/hash/xxhash/xxhash.h); compiled through `vendor-hash`.
+From [`vendor/hash/xxhash/xxhash.h`](https://github.com/ggml-org/llama.cpp/blob/2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737/vendor/hash/xxhash/xxhash.h); compiled through `vendor-hash`.
 
 ```text
 xxHash - Extremely Fast Hash algorithm
@@ -1670,7 +1680,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### rotate-bits — MIT
 
-From [`vendor/hash/rotate-bits/LICENSE.md`](https://github.com/ggml-org/llama.cpp/blob/9a278b02b83d476d7c9758c8c91e32392f896e66/vendor/hash/rotate-bits/LICENSE.md); included by the compiled SHA-256 implementation.
+From [`vendor/hash/rotate-bits/LICENSE.md`](https://github.com/ggml-org/llama.cpp/blob/2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737/vendor/hash/rotate-bits/LICENSE.md); included by the compiled SHA-256 implementation.
 
 ```text
 MIT License
@@ -1698,7 +1708,7 @@ SOFTWARE.
 
 ### llamafile matrix multiplication — MIT
 
-From [`ggml/src/ggml-cpu/llamafile/sgemm.cpp`](https://github.com/ggml-org/llama.cpp/blob/9a278b02b83d476d7c9758c8c91e32392f896e66/ggml/src/ggml-cpu/llamafile/sgemm.cpp).
+From [`ggml/src/ggml-cpu/llamafile/sgemm.cpp`](https://github.com/ggml-org/llama.cpp/blob/2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737/ggml/src/ggml-cpu/llamafile/sgemm.cpp).
 
 ```text
 Copyright 2024 Mozilla Foundation
@@ -1726,7 +1736,7 @@ SOFTWARE.
 
 ### YaRN rotary embedding — MIT
 
-The CPU and Metal implementations retain this source notice; the MIT permission and disclaimer above apply. Source: [`ggml/src/ggml-metal/kernels/rope.metal`](https://github.com/ggml-org/llama.cpp/blob/9a278b02b83d476d7c9758c8c91e32392f896e66/ggml/src/ggml-metal/kernels/rope.metal).
+The CPU and Metal implementations retain this source notice; the MIT permission and disclaimer above apply. Source: [`ggml/src/ggml-metal/kernels/rope.metal`](https://github.com/ggml-org/llama.cpp/blob/2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737/ggml/src/ggml-metal/kernels/rope.metal).
 
 ```text
 YaRN algorithm based on LlamaYaRNScaledRotaryEmbedding.py from https://github.com/jquesnelle/yarn

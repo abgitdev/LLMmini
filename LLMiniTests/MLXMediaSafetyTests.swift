@@ -575,6 +575,19 @@ final class MLXMediaSafetyTests: XCTestCase {
         XCTAssertNil(try MLXQwenMediaGeometry.load(architecture: "smolvlm", directory: directory))
     }
 
+    /// mlx-community Qwen4 MoE conversions ship this preprocessor without `processor_class`.
+    func testQwen4MoEGeometryLoadsWithoutAProcessorClassAndOnlyForThatArchitecture() throws {
+        let directory = TestFixtureDirectory.root.appendingPathComponent("LLMini-MediaMetadata-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data(#"{"vision_config":{"num_heads":16}}"#.utf8).write(to: directory.appendingPathComponent("config.json"))
+        try Data(#"{"size":{"longest_edge":16777216,"shortest_edge":65536},"patch_size":16,"temporal_patch_size":2,"merge_size":2,"image_mean":[0.5,0.5,0.5],"image_std":[0.5,0.5,0.5],"image_processor_type":"Qwen2VLImageProcessorFast"}"#.utf8)
+            .write(to: directory.appendingPathComponent("preprocessor_config.json"))
+        XCTAssertTrue(MLXQwenMediaGeometry.supports(architecture: "qwen4_moe"))
+        XCTAssertEqual(try MLXQwenMediaGeometry.load(architecture: "qwen4_moe", directory: directory), geometry)
+        XCTAssertThrowsError(try MLXQwenMediaGeometry.load(architecture: "qwen3_5", directory: directory))
+    }
+
     func testRealContainerProcessorUpdateAppliesBoundaryWithoutGeneration() async throws {
         let spy = MediaSafetyProcessorSpy { _ in Self.prepared(videos: [THW(6, 24, 24)]) }
         let container = MLXLMCommon.ModelContainer(context: .init(

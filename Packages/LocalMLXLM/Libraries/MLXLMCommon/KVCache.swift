@@ -1689,6 +1689,7 @@ private func cacheClassName(_ cache: KVCache) -> String {
     case is QuantizedKVCache: return "QuantizedKVCache"
     case is KVCacheSimple: return "KVCache"
     case is CacheList: return "CacheList"
+    case is Qwen4ExpIndexerKeyCache: return Qwen4ExpIndexerKeyCache.serializedClassName
     default: return "KVCache"
     }
 }
@@ -1831,6 +1832,9 @@ private func restoreCacheFromMetaState(
     case "CacheList":
         return try CacheList.fromState(state: state, metaState: metaState)
 
+    case Qwen4ExpIndexerKeyCache.serializedClassName:
+        return Qwen4ExpIndexerKeyCache.restore(state: state)
+
     default:
         throw KVCacheError(message: "Unknown cache class: \(className)")
     }
@@ -1933,6 +1937,19 @@ private func validateCacheRestoreState(
             cursor += metadata; array += arrays
         }
         try require(cursor == metaState.count && array == state.count)
+    case Qwen4ExpIndexerKeyCache.serializedClassName:
+        // Indexer keys `[B, T, D]`, then the (t, h, w) int32 positions `[B, T, 3]` of a
+        // prompt with an image.
+        try require(metaState == [""] && state.count <= 2)
+        if let keys = state.first {
+            try require(keys.ndim == 3 && keys.shape[0] > 0 && keys.shape[1] >= 0 && keys.shape[2] > 0
+                && keys.dtype.isFloatingPoint)
+        }
+        if state.count == 2 {
+            let keys = state[0], positions = state[1]
+            try require(positions.ndim == 3 && positions.dtype == .int32
+                && Array(positions.shape.prefix(2)) == Array(keys.shape.prefix(2)) && positions.shape[2] == 3)
+        }
     default:
         throw KVCacheError(message: "Unknown cache class: \(className)")
     }

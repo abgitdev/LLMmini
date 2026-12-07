@@ -1087,13 +1087,19 @@ enum ToolTurnReasoningCarrier {
 
     /// Preserve reasoning fields across appended turns. The model's own
     /// template decides which fields it renders; the harness never masks them.
-    static func project(_ messages: [MLXLMCommon.Message], fields: [String]) -> [MLXLMCommon.Message] {
+    /// `liftsLeadingThought`: a Chat reply stored as `<think>…</think>answer`
+    /// also gives its thought to those fields, for a template (Qwen4) that
+    /// renders an earlier thought only from them and would otherwise show the
+    /// stored tags as text after its own empty thought.
+    static func project(_ messages: [MLXLMCommon.Message], fields: [String],
+                        liftsLeadingThought: Bool = false) -> [MLXLMCommon.Message] {
         return messages.map { message in
             var result = message
             guard message["role"] as? String == "assistant" else { return result }
             var reasoning: String?
             func text(_ value: String) -> String {
-                let parts = split(value)
+                var parts = split(value)
+                if liftsLeadingThought, parts.reasoning == nil, let lifted = leadingThought(value) { parts = lifted }
                 if let thought = parts.reasoning { reasoning = bounded(thought) }
                 return !fields.isEmpty && parts.reasoning != nil
                     ? ThinkingParser.parse(parts.content).answer : parts.content
@@ -1168,6 +1174,14 @@ enum ToolTurnReasoningCarrier {
         let trimmed = reasoning.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return content }
         return open + bounded(verbatim ? reasoning : trimmed) + close + content
+    }
+
+    /// The thought of a Chat reply stored as `<think>…</think>answer`, and its answer.
+    static func leadingThought(_ content: String) -> (reasoning: String?, content: String)? {
+        let text = content.drop { $0.isWhitespace }
+        guard text.hasPrefix("<think>"), let end = text.range(of: "</think>") else { return nil }
+        let thought = text[text.index(text.startIndex, offsetBy: "<think>".count)..<end.lowerBound]
+        return (thought.trimmingCharacters(in: .newlines), String(text[end.upperBound...].drop { $0.isNewline }))
     }
 
     /// A carried thought and the plain content; plain content is unchanged.
@@ -1325,6 +1339,19 @@ enum ReasoningBudgetPolicy {
         return chatTokens(thinkingEnabled: true, defaults: defaults)
     }
 
+    /// Room a Chat reply keeps for its answer after a limited thought.
+    static let chatAnswerRoom = 1_024
+
+    /// A Chat thought limit that still fits the reply's room in the window.
+    /// A limit at or past that room is never reached: the window ends the
+    /// reply inside its thought, with no answer. Fitted, the thought is closed
+    /// with the closing note while half the room or `chatAnswerRoom` is left.
+    /// No limit stays no limit.
+    static func fittedChatTokens(_ budget: Int?, outputLimit: Int?) -> Int? {
+        guard let budget, budget > 0, let outputLimit, outputLimit > 0 else { return budget }
+        return min(budget, max(1, outputLimit - min(chatAnswerRoom, outputLimit / 2)))
+    }
+
     static func chatTokens(thinkingEnabled: Bool, defaults: UserDefaults = .standard) -> Int? {
         guard thinkingEnabled else { return nil }
         let limit = effectiveLimit(defaults)
@@ -1367,13 +1394,16 @@ enum ReasoningBudgetPolicy {
     /// plan/step split): its thought is also closed where it starts drafting
     /// code (see `ReasoningCodeDraftDetector`), once; the limit still counts after it.
     /// `tail` follows the forced closer; a block protocol (Inkling) opens its next block there.
+    /// A Chat reply's thought, with or without a limit, is also closed once it stops making
+    /// progress: the same span repeating, found by the Agent's own token cycle detector. An
+    /// Agent pass keeps its own repetition stop, which ends the pass instead.
     static func tracker(budget: Int?, renderedSuffix: String, isAgentPass: Bool,
         level: ReasoningStrength? = nil, codeGuard: Bool = false,
         tags: () -> (open: Set<Int>, close: Int, channel: Bool)?,
         encode: (String) -> [Int]?, tail tailText: String = "\n\n") -> ReasoningBudgetTracker? {
         let budget = budget.flatMap { $0 > 0 ? $0 : nil }
         guard let tags = tags() else { return nil }
-        guard budget != nil || tags.channel,
+        guard budget != nil || tags.channel || !isAgentPass,
               let note = encode(closingNote), let tail = encode(tailText) else { return nil }
         let codeDraft = codeGuard && isAgentPass && budget != nil
             ? encode(codeDraftClosingNote).map { $0 + [tags.close] + tail } : nil
@@ -1381,7 +1411,8 @@ enum ReasoningBudgetPolicy {
             closeID: tags.close, forced: note + [tags.close] + tail,
             opened: opensReasoning(renderedSuffix: renderedSuffix),
             bansReopening: tags.channel, countsPerPass: isAgentPass,
-            forcedCloseLevel: isAgentPass ? level : nil, codeDraftForced: codeDraft)
+            forcedCloseLevel: isAgentPass ? level : nil, codeDraftForced: codeDraft,
+            closesRepeatingThought: !isAgentPass)
     }
 }
 
@@ -1410,6 +1441,10 @@ final class ReasoningBudgetTracker: @unchecked Sendable {
     /// The code guard's closure was forced. The limit keeps counting after it:
     /// a thought the model reopens is still bounded by the limit.
     private(set) var didForceCodeGuard = false
+    /// Reads a Chat thought's tokens for a span that keeps repeating; nil keeps that stop off.
+    private var thoughtCycles: AgentExactCycleDetector<Int>?
+    /// The thought was closed because it stopped making progress; once per pass.
+    private(set) var didForceRepetition = false
     /// Zero-based positions, among this pass's generated tokens, of the first forced closure.
     private(set) var injectedRange: Range<Int>?
     private(set) var closedOnce = false
@@ -1433,11 +1468,15 @@ final class ReasoningBudgetTracker: @unchecked Sendable {
 
     init(budget: Int, openIDs: Set<Int>, closeID: Int, forced: [Int], opened: Bool,
          bansReopening: Bool = false, countsPerPass: Bool = false,
-         forcedCloseLevel: ReasoningStrength? = nil, codeDraftForced: [Int]? = nil) {
+         forcedCloseLevel: ReasoningStrength? = nil, codeDraftForced: [Int]? = nil,
+         closesRepeatingThought: Bool = false) {
         self.budget = budget; self.openIDs = openIDs; self.closeID = closeID
         self.forced = forced; inside = opened; self.bansReopening = bansReopening
         self.countsPerPass = countsPerPass; self.forcedCloseLevel = forcedCloseLevel
         self.codeDraftForced = codeDraftForced
+        if closesRepeatingThought {
+            thoughtCycles = .init(shortPeriodCoverage: AgentRepetitionStream.tokenShortPeriodCoverage)
+        }
     }
 
     func recordLimit(budget: Int?, inspection: ContextInspectionPass?) {
@@ -1469,11 +1508,16 @@ final class ReasoningBudgetTracker: @unchecked Sendable {
         }
         // The limit keeps its own closing note even when a draft was also seen.
         let reason: AgentReasoningEnd? = !didForce && count >= budget ? .limit
+            : !didForce && !didForceRepetition && thoughtCycles?.detected != nil ? .repetition
             : (!didForce && !didForceCodeGuard && codeDraftSeen ? .codeGuard : nil)
         if let reason, queue.isEmpty, inside {
             let sequence = reason == .codeGuard ? codeDraftForced ?? forced : forced
             queue = sequence
-            if reason == .limit { didForce = true } else { didForceCodeGuard = true }
+            switch reason {
+            case .limit: didForce = true
+            case .repetition: didForceRepetition = true
+            default: didForceCodeGuard = true
+            }
             forcedCount = count
             onForce?(count)
             end = reason
@@ -1508,6 +1552,7 @@ final class ReasoningBudgetTracker: @unchecked Sendable {
             }
         } else if inside {
             count += 1
+            if !didForceRepetition { _ = thoughtCycles?.consume(token) }
             if readsReasoningText, !codeDraftSeen, let spelled = text ?? decodeToken?(token) {
                 codeDraftSeen = codeDraft.consume(spelled)
             }
@@ -2351,6 +2396,7 @@ final class MLXAgentMemoryRecovery: @unchecked Sendable {
     let fallbackBytesPerToken: UInt64
     let fallbackFixedBytes: UInt64
     let attentionHeads: UInt64
+    let sparseAttention: NativeMLXMemoryPlanner.SparseAttention?
     let reserveBytes: UInt64
     let preservesCheckpoint: Bool
     let diagnostics: AgentPromptCachePassDiagnostics?
@@ -2376,7 +2422,8 @@ final class MLXAgentMemoryRecovery: @unchecked Sendable {
 
     init(parameters: GenerateParameters, supportsQuantization: Bool,
          fallbackBytesPerToken: UInt64, fallbackFixedBytes: UInt64,
-         attentionHeads: UInt64, reserveBytes: UInt64,
+         attentionHeads: UInt64, sparseAttention: NativeMLXMemoryPlanner.SparseAttention? = nil,
+         reserveBytes: UInt64,
          diagnostics: AgentPromptCachePassDiagnostics?, preservesCheckpoint: Bool = false,
          initialEffectiveBits: Int? = nil, managesQuantization: Bool = true) {
         let affine = resolveAffineScheme(parameters.kvScheme)
@@ -2387,6 +2434,7 @@ final class MLXAgentMemoryRecovery: @unchecked Sendable {
         self.fallbackBytesPerToken = fallbackBytesPerToken
         self.fallbackFixedBytes = fallbackFixedBytes
         self.attentionHeads = attentionHeads; self.reserveBytes = reserveBytes
+        self.sparseAttention = sparseAttention
         self.diagnostics = diagnostics
         self.preservesCheckpoint = preservesCheckpoint
         realizedBits = initialEffectiveBits
@@ -2456,13 +2504,23 @@ final class MLXAgentMemoryRecovery: @unchecked Sendable {
             }
             if !(layer is QuantizedKVCache) {
                 let value = arrays.count > 1 ? arrays[1] : nil
-                floatingAttentionWorkspace = max(floatingAttentionWorkspace,
+                // Qwen4's indexer runs at any geometry. Its selection is read
+                // by index when one query gathers it or the model's sparse
+                // prefill kernel runs for this layer; otherwise it is the mask
+                // of dense attention over every key.
+                let readsSelection = type(of: layer) == KVCacheSimple.self && first.ndim == 4 && first.dim(0) == 1
+                    && (tokens == 1 || qwen4ExpRunsSparsePrefill(heads: Int(clamping: attentionHeads),
+                        kvHeads: first.dim(1), dimensions: first.dim(3), dtype: first.dtype))
+                let sparse = readsSelection ? sparseAttention : nil
+                let keys = layer.offset + tokens
+                floatingAttentionWorkspace = max(floatingAttentionWorkspace, Self.add(
                     NativeMLXMemoryPlanner.floatingAttentionWorkspaceBytes(heads: attentionHeads,
-                        keyTokens: layer.offset + tokens, queryTokens: tokens,
+                        keyTokens: sparse?.attendedKeyTokens(keys) ?? keys, queryTokens: tokens,
                         headDimension: first.ndim == 4 ? first.dim(3) : nil,
                         valueHeadDimension: value?.ndim == 4 ? value?.dim(3) : nil,
                         kvHeads: first.ndim == 4 ? UInt64(first.dim(1)) : nil,
-                        scalarBytes: UInt64(max(first.dtype.size, value?.dtype.size ?? first.dtype.size))))
+                        scalarBytes: UInt64(max(first.dtype.size, value?.dtype.size ?? first.dtype.size))),
+                    sparseAttention?.indexerWorkspaceBytes(keyTokens: keys, queryTokens: tokens) ?? 0))
             }
             let capacity = first.dim(2)
             let bytes = arrays.reduce(UInt64(0)) { $0 + UInt64(max(0, $1.nbytes)) }
@@ -2527,6 +2585,12 @@ final class MLXAgentMemoryRecovery: @unchecked Sendable {
     func coldRetryDemand(tokens: Int) -> NativeMLXMemoryPlanner.Demand {
         demand(cache: [KVCacheSimple()], tokens: tokens, checkpointBytes: 0)
     }
+
+#if DEBUG
+    func admissionDemandForTesting(cache: [KVCache], tokens: Int) -> NativeMLXMemoryPlanner.Demand {
+        demand(cache: cache, tokens: tokens, checkpointBytes: 0)
+    }
+#endif
 
     private static func add(_ a: UInt64, _ b: UInt64) -> UInt64 {
         let value = a.addingReportingOverflow(b); return value.overflow ? .max : value.partialValue
@@ -3216,6 +3280,14 @@ private struct MLXPromptCheckpointPass {
 
 /// Cache transformer-pass temporaries to avoid Metal allocation/deallocation
 /// churn during prefill; a 64 MiB pool was insufficient for Qwen 27B.
+enum MLXDiskBackedParametersError: LocalizedError, Equatable {
+    case unreadable
+
+    var errorDescription: String? {
+        String(localized: "The model's files could not be read while it was answering, for example because their disk was disconnected. This answer is incomplete. Load the model again to continue.")
+    }
+}
+
 enum MLXBufferCachePolicy {
     static let minimumBytes = 512 * 1_024 * 1_024
     static let maximumBytes = 2 * 1_024 * 1_024 * 1_024
@@ -3719,9 +3791,9 @@ final class LLMEngine {
             let observer = GenerationInspectionObserver(pass: pass, progress: liveGenerationTokenProgress)
             session.generateParameters.generationObserver = { observer.observe($0) }
         } else { session.generateParameters.generationObserver = nil }
-        return ContextInspectionScope.$pass.withValue(pass) {
+        return checkingDiskBackedParameters(ContextInspectionScope.$pass.withValue(pass) {
             session.streamDetails(to: prompt, images: images, videos: videos)
-        }
+        })
     }
 
     typealias PackageProbe = @Sendable (URL) async throws -> ModelPackageInspection
@@ -3761,6 +3833,10 @@ final class LLMEngine {
     @ObservationIgnored var waitForResourceAdmission: @MainActor () async throws -> Void = {}
     @ObservationIgnored var requireResourceAdmission: @MainActor () throws -> Void = {}
     private(set) var loadedModel: DiscoveredModel?
+    /// The loaded MLX model reads weights from its files while it answers.
+    @ObservationIgnored private var loadedKeepsParametersOnDisk = false
+    /// A pass found those files unreadable; the model is unloaded once it ends.
+    @ObservationIgnored private var diskBackedParametersFailed = false
     private(set) var supports8BitKVCache = false
     private(set) var loadedMTPCapability: MTPPackageCapability?
     private(set) var loadedGGUFContextTokens: Int?
@@ -3782,6 +3858,20 @@ final class LLMEngine {
     /// Populated for MLX and GGUF so a durable agent run can bind Resume to
     /// the loaded package.
     private(set) var loadedModelContinuityFingerprint: String?
+    /// Whether a Chat request of the loaded package carries the thought of an
+    /// earlier reply, by package and thinking mode (`chatThoughtRetentionKey`):
+    /// measured once by `ChatController.chatCarriesEarlierThoughts`.
+    @ObservationIgnored var chatThoughtRetention: [String: Bool] = [:]
+
+    /// The loaded package (its files decide its template) and the thinking mode the template renders.
+    func chatThoughtRetentionKey(thinkingEnabled: Bool) -> String {
+        "\(loadedModel?.sourceURL.path ?? "")|\(loadedModelContinuityFingerprint ?? "")|\(thinkingEnabled)"
+    }
+
+    /// True when the loaded package is known to leave an earlier reply's thought out of the next Chat request.
+    func chatDropsEarlierThoughts(thinkingEnabled: Bool) -> Bool {
+        chatThoughtRetention[chatThoughtRetentionKey(thinkingEnabled: thinkingEnabled)] == false
+    }
     /// Conservative invalidation boundary for experimental in-memory GGUF
     /// prefix reuse. A runtime may reuse only passes created in this epoch.
     private var ggufPrefixCacheEpoch: UInt64 = 0
@@ -4009,7 +4099,8 @@ final class LLMEngine {
     /// load asked for (G1: one number, and why it is smaller).
     var loadedModelContext: LoadedModelContext? {
         guard loadedModel != nil, let window = loadedContextWindowTokens else { return nil }
-        return LoadedModelContext(window: window, requested: loadedGGUFRequestedContextTokens)
+        return LoadedModelContext(window: window, requested: loadedGGUFRequestedContextTokens,
+                                  limitedByGPU: ggufRuntime?.contextSizing.limitedByGPU == true)
     }
 
     /// A chat's bound applied to a window: never above the window, and never
@@ -4021,7 +4112,10 @@ final class LLMEngine {
 
     /// The bounds a chat may choose for a model's window: the steps below it.
     nonisolated static func contextCapChoices(window: Int?, selected: Int) -> [Int] {
-        let steps = ModelLoadMemory.contextSteps.filter { step in window.map { step < $0 } ?? true }
+        // An unknown window offers the steps every model ceiling reaches.
+        let steps = ModelLoadMemory.contextSteps.filter { step in
+            window.map { step < $0 } ?? (step <= ModelLoadMemory.standardContextCeilingTokens)
+        }
         return Array(Set(steps + (selected > 0 ? [selected] : []))).sorted(by: >)
     }
 
@@ -4114,14 +4208,8 @@ final class LLMEngine {
     func parametersApplyingRuntimePrefillPolicy(
         _ parameters: GenerateParameters
     ) -> GenerateParameters {
-        var resolved = parameters
-        if let step = MLXPromptSafetyPolicy.incrementalPrefillStepTokens(
-            architecture: loadedModel?.architecture,
-            isGGUF: isGGUFLoaded
-        ) {
-            resolved.prefillStepSize = step
-        }
-        return resolved
+        MLXPromptSafetyPolicy.runtimeParameters(parameters, architecture: loadedModel?.architecture,
+                                                isGGUF: isGGUFLoaded)
     }
 
     static func requiresFullHistoryToolContinuation(
@@ -4369,7 +4457,9 @@ final class LLMEngine {
             memoryPlan = managedMemoryBridge?.isAccountedModelMode == true ? nil
                 : try await ModelLoadMemory.plan(model: model.refreshed(with: inspection), confirmation: memoryConfirmation,
                     physical: loadMemory.physical,
-                    used: ModelLoadMemory.usedExcluding(replacedWeights: loadedModel.map { UInt64(max(0, $0.sizeBytes)) }, used: loadMemory.used))
+                    used: ModelLoadMemory.usedExcluding(replacedWeights: loadedModel.map {
+                        $0.preparedMetadata.residentWeightBytes($0.sizeBytes)
+                    }, used: loadMemory.used))
         } catch is CancellationError { return false }
         catch { errorMessage = error.localizedDescription; return false }
         guard !Task.isCancelled, revision == lifecycleRevision else { return false }
@@ -4488,6 +4578,7 @@ final class LLMEngine {
                             managedInputBudget: managedInput,
                             memoryPolicy: memoryPlan?.policy,
                             allowMemoryOvercommit: memoryPlan?.overcommit ?? false,
+                            speculativeDecoding: AppSettings.speculativeDecoding,
                             cancellation: loadCancellation
                         )
                         try Task.checkCancellation()
@@ -4529,7 +4620,10 @@ final class LLMEngine {
                 try await LLMEngineLifecycleContext.$current.withValue(
                     LLMEngineLifecycleWork(revision: revision, kind: .modelLoad)
                 ) {
-                    let loaded = try await modelLoader(inspection)
+                    // The estimate assumed the same table storage.
+                    let loaded = try await Qwen4ExpRuntime.$ngramTableStorage.withValue(MLXDiskBackedTables.runtimeStorage) {
+                        try await modelLoader(inspection)
+                    }
                     try Task.checkCancellation()
                     return loaded
                 }
@@ -4577,6 +4671,7 @@ final class LLMEngine {
                 managedLoadedWeightBytes = weightBytes
             }
             var mtpRuntimeLoaded = false
+            var diskBackedParameterBytes: Int?
             if let actual = loaded.container {
                 let nativeCapabilities = await actual.perform { context in
                     func hasQuantizableAttention(_ cache: KVCache) -> Bool {
@@ -4588,12 +4683,15 @@ final class LLMEngine {
                     // Inspect the package's actual cache implementations. The
                     // SDK quantizes plain attention, including hybrid leaves.
                     return (quantization: context.model.newCache(parameters: nil).contains(where: hasQuantizableAttention),
-                            mtp: (context.model as? any HybridMTPModel)?.hasMTPHead == true)
+                            mtp: (context.model as? any HybridMTPModel)?.hasMTPHead == true,
+                            diskBacked: (context.model as? any DiskBackedParametersModel)?.diskBackedParameterBytes)
                 }
                 try Task.checkCancellation()
                 guard revision == lifecycleRevision else { return false }
                 supports8BitKVCache = nativeCapabilities.quantization
+                    && !MLXPromptSafetyPolicy.keepsUnquantizedKVCache(architecture: model.architecture)
                 mtpRuntimeLoaded = nativeCapabilities.mtp
+                diskBackedParameterBytes = nativeCapabilities.diskBacked
             }
             var mtpCapability = try? await inspectMTPCapability(package: inspection.canonicalURL, revision: revision)
             mtpCapability?.runtimeLoaded = mtpRuntimeLoaded
@@ -4605,7 +4703,8 @@ final class LLMEngine {
             simulatesLoadedContainerForTesting =
                 loaded.simulatesLoadedContainerForTesting
 #endif
-            loadedModel = model.refreshed(with: inspection)
+            loadedModel = model.refreshed(with: inspection, diskBackedParameterBytes: diskBackedParameterBytes)
+            loadedKeepsParametersOnDisk = (diskBackedParameterBytes ?? 0) > 0
             loadedDefaultToolProtocol = DefaultToolProtocol.selected(for: model)
             loadedMemoryContextTokens = memoryPlan?.context
             loadedWithMemoryOvercommit = memoryPlan?.overcommit ?? false
@@ -4957,6 +5056,8 @@ final class LLMEngine {
         externalReasoningFields = []
         loadedTemplateDeclaresPreserveThinking = false
         loadedModel = nil
+        loadedKeepsParametersOnDisk = false
+        diskBackedParametersFailed = false
         loadedMTPCapability = nil
         phase = .idle
         lastTokensPerSecond = 0
@@ -5860,7 +5961,7 @@ final class LLMEngine {
     private let residentChatActivity = ConversationCacheActivity()
     private var maximumResidentChatSessionBytes: Int {
         residentChatSessionByteOverride ?? ResidentChatCacheBudget.limitBytes(
-            loadedModelBytes: managedLoadedWeightBytes ?? UInt64(max(0, loadedModel?.sizeBytes ?? 0)))
+            loadedModelBytes: managedLoadedWeightBytes ?? loadedModel.map { $0.preparedMetadata.residentWeightBytes($0.sizeBytes) } ?? 0)
     }
 
     func observeResidentChatActivity(for identity: ChatRuntimeIdentity, owner: AnyObject,
@@ -6913,6 +7014,53 @@ final class LLMEngine {
         }
     }
 
+    /// Qwen4 MoE reads its n-gram tables from the model's files while it
+    /// answers. A decode step cannot fail, so a failed read is checked when the
+    /// pass ends: the pass then ends with an error instead of its completion,
+    /// and the model is unloaded once the pass is finished.
+    private func checkingDiskBackedParameters(
+        _ stream: AsyncThrowingStream<Generation, Error>
+    ) -> AsyncThrowingStream<Generation, Error> {
+        guard loadedKeepsParametersOnDisk, let container else { return stream }
+        return Self.checkingDiskBackedParameters(stream, check: {
+            try await container.perform { try ($0.model as? any DiskBackedParametersModel)?.checkDiskBackedParameters() }
+        }, failed: { [weak self] in self?.diskBackedParametersFailed = true })
+    }
+
+    nonisolated static func checkingDiskBackedParameters(
+        _ stream: AsyncThrowingStream<Generation, Error>,
+        check: @escaping @Sendable () async throws -> Void,
+        failed: @escaping @MainActor @Sendable () -> Void
+    ) -> AsyncThrowingStream<Generation, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                var completion: Generation?
+                do {
+                    for try await item in stream {
+                        if case .info = item { completion = item } else { continuation.yield(item) }
+                    }
+                } catch {
+                    continuation.finish(throwing: error)
+                    return
+                }
+                do { try await check() } catch {
+                    await failed()
+                    continuation.finish(throwing: MLXDiskBackedParametersError.unreadable)
+                    return
+                }
+                if let completion { continuation.yield(completion) }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func unloadAfterDiskBackedParameterFailure() async {
+        guard diskBackedParametersFailed else { return }
+        diskBackedParametersFailed = false
+        await unload()
+    }
+
     func generationFinished() async {
         livePromptProcessingProgress.finish()
         liveExternalGenerationProgress.finish()
@@ -6927,6 +7075,7 @@ final class LLMEngine {
         if phase == .generating, activeGGUFGeneration == nil {
             phase = isModelLoaded ? .ready : .idle
         }
+        await unloadAfterDiskBackedParameterFailure()
     }
 
     /// The Agent driver joins each producer before dispatching its calls or
@@ -6952,6 +7101,7 @@ final class LLMEngine {
         // Every producer has joined: only now may a healthy pass's cost appear.
         liveGenerationTokenProgress.finish()
         if !cancel { settlePromptCost(publish: true) }
+        await unloadAfterDiskBackedParameterFailure()
     }
 
     private func drainActiveManagedMLXPreparation(cancel: Bool) async -> Bool {
@@ -7141,8 +7291,19 @@ final class LLMEngine {
 
     /// A task snapshot can restore its effective storage choice without
     /// changing the user's requested KV mode or the continuation fingerprint.
+    /// A model whose cache stays unquantized ignores a saved 8-bit adaptation.
     func configureAgentEffectiveKVBits(_ bits: Int?) {
-        agentEffectiveKVBits = bits == 8 ? 8 : nil
+        agentEffectiveKVBits = bits == 8 && !loadedModelKeepsUnquantizedKVCache ? 8 : nil
+    }
+
+    private var loadedModelKeepsUnquantizedKVCache: Bool {
+        MLXPromptSafetyPolicy.keepsUnquantizedKVCache(architecture: loadedModel?.architecture)
+    }
+
+    /// Whether Agent memory recovery may convert the loaded model's cache.
+    nonisolated static func recoveryMayQuantizeKVCache(_ model: any LanguageModel, architecture: String?) -> Bool {
+        model is any QuantizedKVCacheSupporting
+            && !MLXPromptSafetyPolicy.keepsUnquantizedKVCache(architecture: architecture)
     }
     @ObservationIgnored private var agentPromptCacheIdentity: AgentPromptCacheIdentity?
     @ObservationIgnored private var agentPromptCacheLiveChatID: UUID?
@@ -7835,7 +7996,10 @@ final class LLMEngine {
             if let externalSession {
                 receipt = "Memory recovery: " + (try await externalSession.recoverAttentionMemory(allowAutomatic8Bit: allowAutomatic8Bit))
             } else if allowAutomatic8Bit, let container {
-                let supports = await container.perform { context in context.model is any QuantizedKVCacheSupporting }
+                let architecture = loadedModel?.architecture
+                let supports = await container.perform { context in
+                    Self.recoveryMayQuantizeKVCache(context.model, architecture: architecture)
+                }
                 if supports {
                     agentEffectiveKVBits = 8
                     receipt += " Using supported attention KV8."
@@ -8029,6 +8193,8 @@ final class LLMEngine {
         let effectiveKVBits = adaptiveMemoryEnabled ? agentEffectiveKVBits : nil
         let modelMemoryEstimate = isAgentPass ? loadedModel.map { ModelLoadMemory.estimate(model: $0, context: 1) } : nil
         let memoryAttentionHeads = loadedModel.flatMap { ModelLoadMemory.nativeAttentionHeadCount(model: $0) } ?? 128
+        let architecture = loadedModel?.architecture
+        let memorySparseAttention = loadedModel.flatMap { ModelLoadMemory.nativeSparseAttention(model: $0) }
         let memoryPhysicalBytes = HostMemory.physicalBytes
         let memoryReserve = loadedWithMemoryOvercommit ? 0 : ModelMemoryPolicy.current().reserve(physicalBytes: memoryPhysicalBytes)
         if isAgentPass { lastAgentPassSampling = AgentPassSampling(configured) }
@@ -8138,7 +8304,7 @@ final class LLMEngine {
         // Memory decisions run only between completed speculative transactions.
         // Their admission includes the next block and its rollback snapshot.
         let mtpGate = MTPPassStatus.gatingReason(enabled: AppSettings.speculativeDecoding,
-            visualInput: usesVisualPrefill)
+            visualInput: usesVisualPrefill, architecture: loadedModel?.architecture)
         let usesPromptLookup = mtpGate == nil
         let mtpCapability = loadedMTPCapability ?? MTPPackageCapability(evidence: .notDeclared,
             configuredLayers: 0, matchedLayers: [], tensorCount: 0, separateHead: false)
@@ -8233,6 +8399,7 @@ final class LLMEngine {
         let diskIdentity: AgentPromptCacheIdentity?
         if isAgentPass, !usesVisualPrefill, managedTextChat == nil,
            !AgentMemoryReviewScope.preservesCheckpoint, !AgentDiskPromptCacheScope.isAuxiliary,
+           AgentPromptCacheStore.persists(architecture: loadedModel?.architecture),
            let base = agentPromptCacheIdentity {
             var settings = base.settings
             settings["system"] = StableDigest.digest(data: Data(system.utf8))
@@ -8304,7 +8471,8 @@ final class LLMEngine {
                         return type(of: cached) == type(of: fresh)
                             || (cached is QuantizedKVCache && type(of: fresh) == KVCacheSimple.self
                                 && (resolved.kvBits != nil || resolved.kvScheme != nil
-                                    || (adaptiveMemoryEnabled && context.model is any QuantizedKVCacheSupporting)))
+                                    || (adaptiveMemoryEnabled
+                                        && Self.recoveryMayQuantizeKVCache(context.model, architecture: architecture))))
                     }
                     guard restored.cache.count == expected.count,
                           zip(restored.cache, expected).allSatisfy(matchesLayout),
@@ -8679,11 +8847,12 @@ final class LLMEngine {
                 live.tokenLog = nil
                 if diskIdentity != nil { live.diskPrefixTokens = savedDiskPrefixTokens }
                 let memoryRecovery = isAgentPass ? MLXAgentMemoryRecovery(parameters: resolved,
-                    supportsQuantization: adaptiveMemoryEnabled && (context.model is any QuantizedKVCacheSupporting),
+                    supportsQuantization: adaptiveMemoryEnabled
+                        && Self.recoveryMayQuantizeKVCache(context.model, architecture: architecture),
                     fallbackBytesPerToken: modelMemoryEstimate?.kvPerToken ?? 131_072,
                     fallbackFixedBytes: modelMemoryEstimate?.kvFixed ?? 0,
-                    attentionHeads: memoryAttentionHeads, reserveBytes: memoryReserve,
-                    diagnostics: promptCacheDiagnostics,
+                    attentionHeads: memoryAttentionHeads, sparseAttention: memorySparseAttention,
+                    reserveBytes: memoryReserve, diagnostics: promptCacheDiagnostics,
                     preservesCheckpoint: AgentMemoryReviewScope.preservesCheckpoint,
                     initialEffectiveBits: effectiveKVBits ?? resolved.kvBits,
                     managesQuantization: adaptiveMemoryEnabled) : nil
@@ -8733,7 +8902,9 @@ final class LLMEngine {
                     // token ids discards the actual image/video content.
                     let samplingProcessor = resolved.processor()
                     let budgetProcessor = ReasoningBudgetProcessor.make(
-                        budget: reasoningBudget, tokenizer: context.tokenizer,
+                        budget: isAgentPass ? reasoningBudget
+                            : ReasoningBudgetPolicy.fittedChatTokens(reasoningBudget, outputLimit: resolved.maxTokens),
+                        tokenizer: context.tokenizer,
                         renderedSuffix: context.tokenizer.decode(tokenIds: Array(promptTokens.suffix(16))),
                         base: samplingProcessor, isAgentPass: isAgentPass,
                         level: reasoningStrength,
@@ -8893,8 +9064,10 @@ final class LLMEngine {
                     }
                     var iteratorParameters = resolved
                     if let memoryRecovery {
-                        iteratorParameters.prefillStepSize = try await memoryRecovery.prepareWhenAvailable(cache: &live.cache,
-                            live: live, maximumTokens: remainder.tokens.count)
+                        iteratorParameters.prefillStepSize = MLXPromptSafetyPolicy.iteratorPrefillStepTokens(
+                            admitted: try await memoryRecovery.prepareWhenAvailable(cache: &live.cache,
+                                live: live, maximumTokens: remainder.tokens.count),
+                            configured: resolved.prefillStepSize)
                         // The owned recovery controller replaces leaves at
                         // checked boundaries. Disable the SDK's unchecked,
                         // post-checkpoint conversion of those same leaves.
@@ -9143,10 +9316,10 @@ final class LLMEngine {
         }
         beginGenerationMetrics()
         phase = .generating
-        return Self.throwingStream(
+        return checkingDiskBackedParameters(Self.throwingStream(
             from: stream,
             generationOwner: generationOwner
-        )
+        ))
     }
 
     /// Raw tokens bypass the runtime's partial tool parser. The composite task

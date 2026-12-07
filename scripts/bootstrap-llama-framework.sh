@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-llama_tag=b12855
-llama_commit=9a278b02b83d476d7c9758c8c91e32392f896e66
-llama_archive_sha256=abf7fa4da053f125bde84c664eb4d5ba3e72a33b6cb0ef2a8750a76f186ee903
+llama_tag=b13024
+llama_commit=2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737
+llama_archive_sha256=7cf467cf5a62e9b272e9f0c2573c5d814e4814b97fcfe9ce7d540687f7342246
 cmake_version=3.31.8
 cmake_sha256=d1449f969c54d5c00886d5b643340d493dfb3c81cb39ee29b35453395c11ebf7
 repo_root=$(cd "$(dirname "$0")/.." && pwd -P)

@@ -195,7 +195,181 @@ enum ComputerAppDiagnostic: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// Owner-only metadata contains enum codes, never native payloads or arguments.
+/// A Computer request refused for its arguments or its target before any
+/// native action. The model is told the tool, a fixed reason and the
+/// arguments the tool accepts. Nothing the model or the application supplied
+/// is repeated, so every text is one of a finite set the journal can keep.
+enum ComputerAppArgumentRefusal {
+    enum Reason: Hashable, Sendable {
+        case schema, unexpected, missing(String), value(String), json
+        case pages, direction, clickCount, clickTarget, elementIndex
+        case coordinatesNeedScreenshot, coordinatesOutside, url
+        case textLength, notEditable, notSettable, retainedTargets
+        case noActivation, secondaryAction, targetChanged
+        case scrollUnsupported, scrollBounds, scrollOutside, scrollDistance
+
+        static let fixed: [Reason] = [
+            .schema, .unexpected, .json, .pages, .direction, .clickCount, .clickTarget, .elementIndex,
+            .coordinatesNeedScreenshot, .coordinatesOutside, .url, .textLength, .notEditable, .notSettable,
+            .retainedTargets, .noActivation, .secondaryAction, .targetChanged,
+            .scrollUnsupported, .scrollBounds, .scrollOutside, .scrollDistance,
+        ]
+
+        var text: String {
+            switch self {
+            case .schema: "Its arguments do not match this tool's schema."
+            case .unexpected: "It has an argument this tool does not accept."
+            case .missing(let name): "The required argument \(name) is missing."
+            case .value(let name): "\(name) has a type or value this tool does not accept."
+            case .json: "Its arguments must be one JSON object."
+            case .pages: "pages must be 1: one page is scrolled per call."
+            case .direction: "direction must be up, down, left or right."
+            case .clickCount: "click_count must be 1; repeated activation is not a double-click."
+            case .clickTarget: "click needs element_index, or both x and y."
+            case .elementIndex: "element_index must come from the latest application state."
+            case .coordinatesNeedScreenshot: "x and y need a screenshot from the latest application state."
+            case .coordinatesOutside: "x and y must be inside the latest screenshot."
+            case .url: "url must be one complete http or https address without spaces."
+            case .textLength: "The text is longer than the input limit."
+            case .notEditable: "The target is not an available editable control."
+            case .notSettable: "The target is not settable; focus it and use mode keyboard."
+            case .retainedTargets: "Append and keyboard modes need retained targets; use set_value with a current index to replace the whole text."
+            case .noActivation: "The target has no advertised activation action."
+            case .secondaryAction: "action must be one of the target's listed Secondary Actions."
+            case .targetChanged: "The target no longer supports this action."
+            case .scrollUnsupported: "The target does not support scrolling."
+            case .scrollBounds: "The scroll target has no readable position on screen."
+            case .scrollOutside: "The scroll target is not visible in the window; choose a visible target, such as the page's scroll area."
+            case .scrollDistance: "The scroll distance cannot be represented."
+            }
+        }
+
+        /// Refused while the worker prepared the target: that refusal also
+        /// ends the current observation, so the model must read again.
+        var endsObservation: Bool {
+            switch self {
+            case .textLength, .notEditable, .notSettable, .retainedTargets, .noActivation, .secondaryAction,
+                 .targetChanged, .scrollUnsupported, .scrollBounds, .scrollOutside, .scrollDistance: true
+            default: false
+            }
+        }
+    }
+
+    /// What each Computer tool accepts, in the model-visible schema's names.
+    static let accepted: [String: [(name: String, detail: String)]] = [
+        "get_app_state": [],
+        "click": [("element_index", "integer from the latest application state"), ("click_count", "1"),
+                  ("mouse_button", "left"), ("x", "screenshot pixels, visual mode only"), ("y", "screenshot pixels, visual mode only")],
+        "set_value": [("element_index", "integer from the latest application state"), ("value", "text")],
+        "type_text": [("text", "text"), ("mode", "replace, append or keyboard"), ("element_index", "integer, optional")],
+        "press_key": [("key", "for example Return or Cmd+L")],
+        "scroll": [("element_index", "integer from the latest application state"),
+                   ("direction", "up, down, left or right"), ("pages", "1, the default")],
+        "drag": [("from_x", "pixels"), ("from_y", "pixels"), ("to_x", "pixels"), ("to_y", "pixels")],
+        "perform_secondary_action": [("element_index", "integer from the latest application state"),
+                                     ("action", "one of the target's Secondary Actions")],
+        ComputerAppBrowserPolicy.openURLToolName: [("url", "complete http or https address")],
+    ]
+
+    static func message(tool: String, reason: Reason) -> String? {
+        guard let arguments = accepted[tool] else { return nil }
+        let list = arguments.isEmpty ? "no arguments"
+            : arguments.map { "\($0.name) (\($0.detail))" }.joined(separator: ", ")
+        let next = reason.endsObservation ? " Call get_app_state before the next action." : ""
+        return "\(tool) was refused; nothing was done. \(reason.text)\(next) Accepted: \(list)."
+    }
+
+    /// The model text for a backend refusal at the argument stage; nil keeps
+    /// the fixed diagnostic (application binding, native failures).
+    static func message(for error: ComputerAppBackendError, tool: String) -> String? {
+        guard case .invalidRequest(let detail) = error, error.ownerDiagnostic.stage == .argumentValidation else { return nil }
+        return message(tool: tool, reason: reason(for: detail, tool: tool))
+    }
+
+    /// Maps the app's own refusal sentence to a reason. An argument name is
+    /// kept only when it is one this tool accepts; anything else is generic.
+    static func reason(for detail: String, tool: String) -> Reason {
+        let names = accepted[tool]?.map(\.name) ?? []
+        func named(_ prefix: String, _ suffix: String) -> String? {
+            guard detail.hasPrefix(prefix), detail.hasSuffix(suffix), detail.count > prefix.count + suffix.count else { return nil }
+            let name = String(detail.dropFirst(prefix.count).dropLast(suffix.count))
+            return names.contains(name) ? name : nil
+        }
+        switch detail {
+        case "Arguments must be valid JSON.", "Arguments must be a JSON object.": return .json
+        case Reason.pages.text, "Indexed AX scrolling supports exactly one page per call.": return .pages
+        case Reason.direction.text, "Unknown scroll direction.": return .direction
+        case "click_count must be 1; repeated AX activation is not a mouse double-click.": return .clickCount
+        case "click needs an element index or both coordinates.": return .clickTarget
+        case "element_index must come from the current application state.": return .elementIndex
+        case "Coordinate actions require a screenshot from the latest application observation.": return .coordinatesNeedScreenshot
+        case "url must be one complete http or https address without spaces.",
+             "url must be one complete http or https address, for example https://news.google.com/search?q=AI.": return .url
+        case "Unknown text mode.": return .value("mode")
+        case "Text exceeds the input bound.": return .textLength
+        case "The target is not an available editable control.": return .notEditable
+        case "Use keyboard mode for a non-settable editable control.": return .notSettable
+        case "Append and keyboard modes require retained AX targets. Use set_value with a current native index for complete text replacement.": return .retainedTargets
+        case "This target has no advertised activation action.": return .noActivation
+        case "Choose an action advertised by the current target.": return .secondaryAction
+        case "The target no longer supports this action.": return .targetChanged
+        case "This target does not support scrolling.": return .scrollUnsupported
+        case "The current scroll target has no readable bounds.": return .scrollBounds
+        case "The scroll target is outside the allowed window.": return .scrollOutside
+        case "The scroll distance cannot be represented.": return .scrollDistance
+        default: break
+        }
+        if detail.hasPrefix("Coordinates must be inside the latest screenshot:") { return .coordinatesOutside }
+        if detail.hasPrefix("Unexpected argument ") { return .unexpected }
+        if let name = named("Missing ", ".") { return .missing(name) }
+        if let name = named("", " must be bounded nonempty text.") ?? named("", " must be a bounded finite number.")
+            ?? named("Unsupported ", ".") { return .value(name) }
+        return .schema
+    }
+
+    /// True only for a text `message(tool:reason:)` produces for this tool.
+    static func recognizes(_ text: String, tool: String) -> Bool {
+        guard let names = accepted[tool]?.map(\.name), text.hasPrefix(tool + " was refused; ") else { return false }
+        let reasons = Reason.fixed + names.flatMap { [Reason.missing($0), .value($0)] }
+        return reasons.contains { message(tool: tool, reason: $0) == text }
+    }
+
+    /// The bounded shape of refused arguments for the owner's failure details:
+    /// names this app knows, numbers and short enum words. Text an argument
+    /// carries (typed text, a value, an address, a key) is only measured.
+    static func shape(_ arguments: [String: Any]) -> String {
+        let words: Set<String> = ["direction", "mode", "mouse_button"]
+        let known = Set(accepted.values.flatMap { $0.map(\.name) } + ["app"])
+        var parts: [String] = []
+        var others = 0
+        for key in arguments.keys.sorted() {
+            guard known.contains(key), let value = arguments[key] else { others += 1; continue }
+            let described: String
+            if let number = value as? NSNumber {
+                if CFGetTypeID(number) == CFBooleanGetTypeID() { described = number.boolValue ? "true" : "false" }
+                else if !number.doubleValue.isFinite { described = "nonfinite" }
+                else if number.doubleValue.rounded() == number.doubleValue, abs(number.doubleValue) < 1e15 {
+                    described = String(Int64(number.doubleValue))
+                } else { described = String(String(number.doubleValue).prefix(24)) }
+            } else if let text = value as? String {
+                described = words.contains(key) && (1...16).contains(text.utf8.count)
+                    && text.unicodeScalars.allSatisfy({ CharacterSet.letters.contains($0) && $0.isASCII })
+                    ? text : "string(\(text.utf8.count))"
+            } else if let items = value as? [Any] { described = "array(\(items.count))" }
+            else if let object = value as? [String: Any] { described = "object(\(object.count))" }
+            else { described = "null" }
+            parts.append(key + "=" + described)
+        }
+        if others > 0 { parts.append("other=\(others)") }
+        let result = parts.isEmpty ? "none" : parts.joined(separator: " ")
+        return result.utf8.count <= ComputerAppOwnerDiagnostic.maximumArgumentBytes ? result
+            : String(result.prefix(ComputerAppOwnerDiagnostic.maximumArgumentBytes))
+    }
+}
+
+/// Owner-only metadata: enum codes and, for an argument refusal, the bounded
+/// argument shape from `ComputerAppArgumentRefusal.shape`. Never native
+/// payloads, application text or the text an argument carries.
 struct ComputerAppOwnerDiagnostic: Equatable, Sendable {
     enum Stage: String, CaseIterable, Sendable {
         case capabilityPreparation, applicationBinding, argumentValidation, nativeExecution, resultValidation
@@ -217,20 +391,41 @@ struct ComputerAppOwnerDiagnostic: Equatable, Sendable {
     }
     let stage: Stage
     let diagnostic: ComputerAppDiagnostic
+    /// The refused arguments' shape, for an argument refusal only.
+    let arguments: String?
 
-    var storageToken: String { stage.rawValue + "." + diagnostic.rawValue }
+    static let maximumArgumentBytes = 256
+    private static let argumentCharacters = CharacterSet(charactersIn:
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_=()+-. ")
 
-    init(stage: Stage, diagnostic: ComputerAppDiagnostic) {
+    var storageToken: String { stage.rawValue + "." + diagnostic.rawValue + (arguments.map { " " + $0 } ?? "") }
+
+    init(stage: Stage, diagnostic: ComputerAppDiagnostic, arguments: String? = nil) {
         self.stage = stage
         self.diagnostic = diagnostic
+        self.arguments = arguments.flatMap { Self.isValidArgumentShape($0) ? $0 : nil }
     }
 
     init?(storageToken: String?) {
-        guard let storageToken, storageToken.utf8.count <= 128 else { return nil }
-        let parts = storageToken.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 2, let stage = Stage(rawValue: String(parts[0])),
-              let diagnostic = ComputerAppDiagnostic(rawValue: String(parts[1])) else { return nil }
-        self.init(stage: stage, diagnostic: diagnostic)
+        guard let storageToken, storageToken.utf8.count <= 128 + Self.maximumArgumentBytes else { return nil }
+        let head = storageToken.prefix { $0 != " " }
+        let tail = storageToken.dropFirst(head.count)
+        let arguments = tail.isEmpty ? nil : String(tail.dropFirst())
+        let parts = head.split(separator: ".", omittingEmptySubsequences: false)
+        guard head.utf8.count <= 128, parts.count == 2, let stage = Stage(rawValue: String(parts[0])),
+              let diagnostic = ComputerAppDiagnostic(rawValue: String(parts[1])),
+              arguments.map(Self.isValidArgumentShape) ?? true else { return nil }
+        self.init(stage: stage, diagnostic: diagnostic, arguments: arguments)
+    }
+
+    private static func isValidArgumentShape(_ value: String) -> Bool {
+        (1...maximumArgumentBytes).contains(value.utf8.count)
+            && value.unicodeScalars.allSatisfy { argumentCharacters.contains($0) }
+    }
+
+    func recordingArguments(_ arguments: [String: Any]) -> Self {
+        stage == .argumentValidation
+            ? .init(stage: stage, diagnostic: diagnostic, arguments: ComputerAppArgumentRefusal.shape(arguments)) : self
     }
 
     static func preparation(_ error: Error, stage: Stage) -> Self {
@@ -390,7 +585,7 @@ actor ComputerAppBackend {
             result["element_index"] = ["type": "integer", "description": "Current app-owned target index. Keyboard mode requires that exact target to be focused. Omit only to use the current focused editable target."]
         }
         if name == "scroll" {
-            result["pages"] = ["type": "number", "enum": [1], "description": "Exactly one page per call (default 1); requires the target to advertise that page-scroll AX action."]
+            result["pages"] = ["type": "number", "enum": [1], "description": "One page per call (default 1). Call scroll again for each further page."]
         }
         if name == "click", var button = result["mouse_button"] as? [String: Any] {
             button["enum"] = ["left"]; result["mouse_button"] = button
@@ -443,10 +638,10 @@ actor ComputerAppBackend {
             case "drag":
                 usage = " This tool uses coordinates only. Both endpoints must be inside the latest screenshot's original pixel dimensions, before model image preprocessing."
             case "press_key":
-                usage = " On macOS use Cmd/Super for Command shortcuts and Ctrl only for Control. Use explicit Shift for shifted characters. Delete/BackSpace deletes backward; Del/ForwardDelete deletes forward."
+                usage = " On macOS use Cmd/Super for Command shortcuts and Ctrl only for Control. Cmd+W closes the window or tab; Cmd+Q quits the application. Use explicit Shift for shifted characters. Delete/BackSpace deletes backward; Del/ForwardDelete deletes forward."
             case "scroll":
-                description = "Perform one advertised page-scroll AX action on a current indexed target."
-                usage = " Only pages=1 is supported. Verify the returned state changed as intended; a returned observation alone does not prove scrolling occurred."
+                description = "Scroll the content that contains a current indexed target by one page."
+                usage = " Only pages=1 is supported; call again for each further page. Choose a target that is visible in the window; in a browser, use the page's scroll area when it is listed. Verify the returned state changed as intended; a returned observation alone does not prove scrolling occurred."
             default:
                 usage = ""
             }
@@ -486,6 +681,7 @@ actor ComputerAppBackend {
             if let failure = error as? ComputerAppBackendError { throw failure }
             throw ComputerAppBackendError.invalidRequest("Arguments must be valid JSON.")
         }
+        let pagesNotice = Self.reducedPagesNotice(request)
         let mutation = request.name != "get_app_state"
         guard permissionState().isReady else {
             invalidateObservation()
@@ -518,10 +714,15 @@ actor ComputerAppBackend {
             do {
                 let execution = try await task.value
                 guard !stopped, !gate.isCancelled, !Task.isCancelled else { throw CancellationError() }
-                let visible = observationMode == .accessibleText
+                var visible = observationMode == .accessibleText
                     ? ComputerAppResponse(text: execution.response.text, images: [], isError: execution.response.isError,
                                           applicationTerminated: execution.response.applicationTerminated)
                     : execution.response
+                if let pagesNotice, !visible.isError, !visible.applicationTerminated,
+                   !visible.text.contains(OpenComputerAppNativeSession.missingTargetNotice) {
+                    visible = ComputerAppResponse(text: Self.inserting(pagesNotice, afterFirstLineOf: visible.text),
+                        images: visible.images, isError: false)
+                }
                 let bounded = try Self.bounded(visible)
                 if mutation && bounded.isError {
                     throw ComputerAppBackendError.nativeFailure(ComputerAppDiagnostic.nativeFailure.rawValue)
@@ -596,6 +797,23 @@ actor ComputerAppBackend {
         }
     }
 
+    /// The result note for a scroll that asked for more pages than the one
+    /// page each call performs; nil for every other request.
+    static func reducedPagesNotice(_ request: ComputerAppRequest) -> String? {
+        guard request.name == "scroll",
+              let fields = try? JSONSerialization.jsonObject(with: request.argumentsJSON) as? [String: Any],
+              let pages = fields["pages"] as? NSNumber, CFGetTypeID(pages) != CFBooleanGetTypeID(),
+              pages.doubleValue > 1, pages.doubleValue <= 10, pages.doubleValue.rounded() == pages.doubleValue
+        else { return nil }
+        return "[LLMmini: scroll does one page per call. pages=\(pages.intValue) was requested and one page was scrolled; call scroll again for the next page.]"
+    }
+
+    /// After the native header line, where browser page views keep it.
+    static func inserting(_ line: String, afterFirstLineOf text: String) -> String {
+        guard let newline = text.firstIndex(of: "\n") else { return text + "\n" + line }
+        return String(text[...newline]) + line + "\n" + text[text.index(after: newline)...]
+    }
+
     private static func validateBundleIdentifier(_ value: String) throws {
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-")
         // Keep the call explicit: the bound-method predicate can reject valid
@@ -650,6 +868,14 @@ actor ComputerAppBackend {
             }
             arguments["element_index"] = value
         }
+        if request.name == "scroll", let raw = arguments["direction"] as? String {
+            // "Down" or " down" means down; any other word is refused, never guessed.
+            let direction = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard ["up", "down", "left", "right"].contains(direction) else {
+                throw ComputerAppBackendError.invalidRequest(ComputerAppArgumentRefusal.Reason.direction.text)
+            }
+            arguments["direction"] = direction
+        }
         for (key, value) in arguments {
             guard let property = properties[key] as? [String: Any], let type = property["type"] as? String else {
                 throw ComputerAppBackendError.invalidRequest("Unexpected argument \(key).")
@@ -676,8 +902,13 @@ actor ComputerAppBackend {
         if let count = arguments["click_count"] as? NSNumber, count.intValue != 1 {
             throw ComputerAppBackendError.invalidRequest("click_count must be 1; repeated AX activation is not a mouse double-click.")
         }
-        if let pages = arguments["pages"] as? NSNumber, !(pages.doubleValue > 0 && pages.doubleValue <= 10) {
-            throw ComputerAppBackendError.invalidRequest("pages must be greater than zero and at most 10.")
+        if let pages = arguments["pages"] as? NSNumber {
+            // One page per call. A whole number up to 10 asks for at least
+            // that page, so exactly one is scrolled and the result says so.
+            guard pages.doubleValue >= 1, pages.doubleValue <= 10, pages.doubleValue.rounded() == pages.doubleValue else {
+                throw ComputerAppBackendError.invalidRequest(ComputerAppArgumentRefusal.Reason.pages.text)
+            }
+            arguments["pages"] = 1
         }
         if let index = arguments["element_index"] as? String,
            index.count > 8 || index.isEmpty || !index.utf8.allSatisfy({ (48...57).contains($0) }) {
@@ -1290,7 +1521,10 @@ final class OpenComputerAppNativeSession: ComputerAppNativeSession {
             try gate.checkAdmission()
             nativeProcess = nil; nativeIndexes.removeAll(); nativeTargets.removeAll()
             let effect = missingTarget ? "\n" + Self.missingTargetNotice
-                : prepared.map { "\n" + targets.effect($0, after: observation, exactValueConfirmed: exactValue) } ?? ""
+                : prepared.map { prepared in
+                    let hint = prepared.before == observation.facts ? Self.commandKeyHint(request).map { "\n" + $0 } ?? "" : ""
+                    return "\n" + targets.effect(prepared, after: observation, exactValueConfirmed: exactValue) + hint
+                } ?? ""
             return .init(text: Self.inserting(actionReceipt, into: observation.text + effect), images: request.observationMode == .visual ? native?.images ?? [] : [], isError: false)
         } catch ComputerAppBackendError.observationRequired {
             // Observation failure is recoverable using the same native cache
@@ -1328,6 +1562,22 @@ final class OpenComputerAppNativeSession: ComputerAppNativeSession {
             return published
         }
     }
+
+    /// Control+letter is a real key on macOS (text editing), so it is sent as
+    /// asked; only when nothing changed is the model told that application
+    /// commands such as Close and Quit are bound to Command.
+    static func commandKeyHint(_ request: ComputerAppRequest) -> String? {
+        guard request.name == "press_key",
+              let fields = (try? JSONSerialization.jsonObject(with: request.argumentsJSON)) as? [String: Any],
+              let key = fields["key"] as? String, let parsed = try? KeyPressParser.parse(key),
+              parsed.displayValue.count == 1, ("a"..."z").contains(parsed.displayValue),
+              parsed.modifiers.contains(where: { $0.flag == .maskControl }),
+              parsed.modifiers.allSatisfy({ $0.flag == .maskControl || $0.flag == .maskShift }) else { return nil }
+        let shift = parsed.modifiers.contains { $0.flag == .maskShift } ? "shift+" : ""
+        return commandKeyHintPrefix + ", not Ctrl: for the Command shortcut press key=\"cmd+\(shift)\(parsed.displayValue)\".]"
+    }
+    /// Status lines starting so are kept by the browser page view and the short live result.
+    static let commandKeyHintPrefix = "[On macOS, Command shortcuts use Cmd"
 
     static let missingTargetNotice = "[Element no longer exists or cannot be identified uniquely. No action was performed. Here is the current application state; use its current indexes.]"
 

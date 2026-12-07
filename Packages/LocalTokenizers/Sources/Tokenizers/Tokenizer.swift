@@ -246,6 +246,7 @@ enum TokenizerModel {
         "TokenizersBackend": BPETokenizer.self,
         "PreTrainedTokenizer": BPETokenizer.self,
         "Qwen2Tokenizer": BPETokenizer.self,
+        "Qwen3_5Tokenizer": BPETokenizer.self,
         "WhisperTokenizer": BPETokenizer.self,
         "XLMRobertaTokenizer": UnigramTokenizer.self,
         "Xlm-RobertaTokenizer": UnigramTokenizer.self,
@@ -625,7 +626,7 @@ public class PreTrainedTokenizer: @unchecked Sendable, Tokenizer {
         cacheLock.unlock()
 
         // Compile template outside of lock to avoid holding lock during expensive operation
-        let compiled = try Template(templateString, with: .init(lstripBlocks: true, trimBlocks: true))
+        let compiled = try Template(TemplateKeywordVariables.rewritten(templateString), with: .init(lstripBlocks: true, trimBlocks: true))
 
         // Insert into cache under lock (using double-checked locking pattern)
         cacheLock.lock()

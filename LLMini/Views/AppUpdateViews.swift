@@ -53,11 +53,7 @@ struct AppUpdateBanner: View {
                 }
                 Spacer(minLength: LLMiniUI.Space.two)
                 Button("What’s new") { showsNotes = true }
-                    .popover(isPresented: $showsNotes) {
-                        ScrollView { Text(release.notes.isEmpty ? String(localized: "No release notes.") : release.notes)
-                            .font(LLMiniType.body).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
-                            .frame(width: 420, height: 300)
-                    }
+                    .popover(isPresented: $showsNotes) { AppUpdateNotes(notes: release.notes) }
                 if updates.isInstalling {
                     ProgressView().controlSize(.small)
                     Text(updates.status == .preparing ? String(localized: "Pausing tasks safely…") : String(localized: "Installing update…"))
@@ -73,6 +69,20 @@ struct AppUpdateBanner: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("updates.banner")
         }
+    }
+}
+
+/// The release notes in the "What’s new" popover, as plain text.
+struct AppUpdateNotes: View {
+    let notes: String
+
+    var body: some View {
+        ScrollView {
+            Text(notes.isEmpty ? String(localized: "No release notes.") : notes)
+                .font(LLMiniType.body).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).padding()
+        }
+        .frame(width: 420, height: 300)
     }
 }
 

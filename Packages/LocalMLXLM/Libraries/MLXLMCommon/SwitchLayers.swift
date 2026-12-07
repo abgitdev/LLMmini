@@ -95,10 +95,12 @@ public class SwitchGLU: Module {
         super.init()
     }
 
-    public func callAsFunction(_ x: MLXArray, _ indices: MLXArray) -> MLXArray {
+    private func projectExperts(
+        _ x: MLXArray, _ indices: MLXArray
+    ) -> (output: MLXArray, inverseOrder: MLXArray?) {
         var x = MLX.expandedDimensions(x, axes: [-2, -3])
 
-        let doSort = indices.size >= 64
+        let doSort = sortsRoutes(indices.size)
 
         var idx = indices
         var inverseOrder = MLXArray()
@@ -120,11 +122,36 @@ public class SwitchGLU: Module {
             idx,
             sortedIndices: doSort)
 
-        if doSort {
-            x = scatterUnsort(x: x, invOrder: inverseOrder, shape: indices.shape)
+        return (x, doSort ? inverseOrder : nil)
+    }
+
+    public func callAsFunction(_ x: MLXArray, _ indices: MLXArray) -> MLXArray {
+        var projected = projectExperts(x, indices)
+
+        if let inverseOrder = projected.inverseOrder {
+            projected.output = scatterUnsort(
+                x: projected.output, invOrder: inverseOrder, shape: indices.shape)
         }
 
-        return MLX.squeezed(x, axis: -2)
+        return MLX.squeezed(projected.output, axis: -2)
+    }
+
+    /// The fewest routes this layer sorts by expert, or `nil` for the library's crossover.
+    package var minimumSortedRoutes: Int?
+
+    /// Whether this layer sorts `routeCount` routes by expert before projecting them.
+    package func sortsRoutes(_ routeCount: Int) -> Bool {
+        routeCount >= (minimumSortedRoutes ?? 64)
+    }
+
+    /// The expert outputs in route-sorted order `[routes, 1, outputDims]` and the inverse order
+    /// that ``callAsFunction(_:_:)`` unsorts them with, or `nil` when it does not sort.
+    package func sortedExpertOutputs(_ x: MLXArray, _ indices: MLXArray) -> (
+        output: MLXArray, inverseOrder: MLXArray
+    )? {
+        let projected = projectExperts(x, indices)
+        guard let inverseOrder = projected.inverseOrder else { return nil }
+        return (projected.output, inverseOrder)
     }
 }
 

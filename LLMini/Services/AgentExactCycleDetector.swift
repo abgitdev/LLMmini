@@ -292,7 +292,9 @@ struct AgentRepetitionReceipt: Sendable, Equatable {
 /// work runs in a token progress/capture lock or waits for the main actor.
 final class AgentRepetitionStream {
     private weak var capture: AgentPassCapture?
-    private let tokenCycles = AgentRetainedCycleDetector<Int>(shortPeriodCoverage: 256)
+    /// A loop of at most eight tokens is cut once its repetition covers this many tokens.
+    static let tokenShortPeriodCoverage = 256
+    private let tokenCycles = AgentRetainedCycleDetector<Int>(shortPeriodCoverage: tokenShortPeriodCoverage)
     private var scalarCycles: AgentRetainedCycleDetector<UInt32>?
     private let proseAnchors = AgentRetainedCycleDetector<Character>(maximumPeriod: 1024,
         minimumCoverage: Int.max, minimumCycles: Int.max, minimumPeriod: 512)

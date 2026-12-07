@@ -103,6 +103,39 @@ final class NativeMLXMemoryPlannerTests: XCTestCase {
             valueHeadDimension: nil, kvHeads: nil), .max)
     }
 
+    /// Qwen4 reads at most its token budget plus one block per query; only
+    /// its indexer's block scores grow with the context, a quarter as fast.
+    func testQwen4SparseAttentionIsChargedForTheKeysItReads() throws {
+        let sparse = try XCTUnwrap(NativeMLXMemoryPlanner.SparseAttention(
+            tokenBudget: 2_048, compressRatio: 4, indexerHeads: 4))
+        XCTAssertNil(NativeMLXMemoryPlanner.SparseAttention(tokenBudget: 0, compressRatio: 4, indexerHeads: 4))
+        XCTAssertNil(NativeMLXMemoryPlanner.SparseAttention(tokenBudget: 2_048, compressRatio: 0, indexerHeads: 4))
+        XCTAssertEqual(sparse.attendedKeyTokens(1_000), 1_000, "Within the budget all keys are read")
+        XCTAssertEqual(sparse.attendedKeyTokens(2_048), 2_048)
+        XCTAssertEqual(sparse.attendedKeyTokens(2_049), 2_049)
+        for keys in [2_052, 10_752, 31_232, 61_952] { XCTAssertEqual(sparse.attendedKeyTokens(keys), 2_052) }
+        XCTAssertEqual(sparse.indexerWorkspaceBytes(keyTokens: 2_048, queryTokens: 512), 0)
+        XCTAssertEqual(sparse.indexerWorkspaceBytes(keyTokens: 61_952, queryTokens: 512), 512 * 15_488 * 4 * 12)
+        func qwen4(_ keys: Int) -> UInt64 {
+            NativeMLXMemoryPlanner.floatingAttentionWorkspaceBytes(heads: 16,
+                keyTokens: sparse.attendedKeyTokens(keys), queryTokens: 512, headDimension: 256,
+                valueHeadDimension: 256, kvHeads: 2, scalarBytes: 2)
+                + sparse.indexerWorkspaceBytes(keyTokens: keys, queryTokens: 512)
+        }
+        func dense(_ keys: Int) -> UInt64 {
+            NativeMLXMemoryPlanner.floatingAttentionWorkspaceBytes(heads: 16, keyTokens: keys, queryTokens: 512,
+                headDimension: 256, valueHeadDimension: 256, kvHeads: 2, scalarBytes: 2)
+        }
+        XCTAssertEqual(qwen4(1_536), dense(1_536))
+        XCTAssertLessThan(qwen4(10_752), 160 * 1_024 * 1_024)
+        XCTAssertLessThan(qwen4(61_952), 512 * 1_024 * 1_024)
+        XCTAssertGreaterThan(dense(61_952), 1_900 * 1_024 * 1_024)
+        let configuration: [String: Any] = ["model_type": "qwen4_moe", "text_config": [
+            "num_attention_heads": 16, "indexer_budget": 2_048, "indexer_compress_ratio": 4, "indexer_n_heads": 4]]
+        XCTAssertEqual(ModelLoadMemory.sparseAttention(config: configuration), sparse)
+        XCTAssertNil(ModelLoadMemory.sparseAttention(config: ["num_attention_heads": 16, "head_dim": 256]))
+    }
+
     func testSmallerChunkFitsWithoutUnnecessaryReclamation() {
         let result = NativeMLXMemoryPlanner.selectChunk(maximumTokens: 512,
             snapshot: snapshot(cached: 2_000)) { tokens in

@@ -7,6 +7,11 @@ build exists, a banner says **Build N is available**, with **What’s new** and
 **Update**. If tasks are running, LLMmini asks **Pause running tasks and
 update?**; they pause safely and can be resumed after the update.
 
+**What’s new** uses the first 8,000 characters of the GitHub release
+description. In LLMmini 1.1.0 the selectable text preserves paragraphs and
+list items. Links appear as text. The separate `update.json` record identifies
+the build, ZIP file and expected ZIP size.
+
 The check is the app's only network request of its own. It asks GitHub for the
 latest release of `abgitdev/LLMmini`, with `LLMmini/<build number>` as its user
 agent, and keeps no cookies, credentials or cache; update files are downloaded

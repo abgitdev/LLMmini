@@ -433,10 +433,12 @@ extension ChatController {
                     tokensPerSecond: info.tokensPerSecond,
                     at: clock.now
                 )
-                let completedContextTokens = contextMeter.recordCompletion(
-                    promptTokenCount: info.promptTokenCount,
-                    generationTokenCount: info.generationTokenCount
-                )
+                let completedContextTokens = ContextMeterPresentation.carriedTokenCount(
+                    completed: contextMeter.recordCompletion(
+                        promptTokenCount: info.promptTokenCount,
+                        generationTokenCount: info.generationTokenCount),
+                    reasoningTokens: droppedReasoningTokens(of: receiptPassID, recorder: receiptRecorder,
+                        thread: context.thread, engine: runtime.engine, thinkingEnabled: settings.thinkingEnabled))
                 guard runtime.performIfRunning(runID, {
                     persistCompletionMetrics(completionMetrics, to: current, runtime: runtime)
                     updateOwnedModel(context.thread) {

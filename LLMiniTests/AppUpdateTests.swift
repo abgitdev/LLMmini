@@ -2,6 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import Security
+import SwiftUI
 import XCTest
 import ZIPFoundation
 @testable import LLMini
@@ -136,6 +137,79 @@ final class AppUpdateTests: XCTestCase {
         await updates.check(manual: true); XCTAssertNil(updates.visibleRelease)
         updates.automatic = true; XCTAssertTrue(defaults.bool(forKey: AppUpdates.automaticKey))
     }
+    @MainActor func testReleaseNotesKeepTheirParagraphsListsAndCodeAsPlainText() throws {
+        let body = """
+        ## What's new
+
+        - Tables in answers now fit the window and **wrap** their text.
+        - Faster start for `large` models, see [the notes](https://example.com/notes).
+          The second line of an item stays with it.
+
+        • Release notes keep their paragraphs.  \r
+        • Lists stay on their own lines.  \r
+        \r
+        This build also fixes two crashes.
+        It is a *free* update.
+
+        1. Download it.
+        2) Restart the app.
+
+        ```sh
+        # check the archive
+        shasum -a 256 LLMini.zip
+        ```
+
+        > Thanks to everyone who reported problems. ![logo](https://example.com/logo.png) <b>bold</b>
+
+        ---
+        ### Known issues
+        * Nothing yet
+        """
+        XCTAssertEqual(AppUpdateCatalog.readableNotes(body), """
+        What's new
+
+        • Tables in answers now fit the window and wrap their text.
+        • Faster start for large models, see the notes.
+        The second line of an item stays with it.
+
+        • Release notes keep their paragraphs.
+        • Lists stay on their own lines.
+
+        This build also fixes two crashes.
+        It is a free update.
+
+        1. Download it.
+        2. Restart the app.
+
+        # check the archive
+        shasum -a 256 LLMini.zip
+
+        Thanks to everyone who reported problems. logo <b>bold</b>
+
+        Known issues
+
+        • Nothing yet
+        """)
+        XCTAssertEqual(AppUpdateCatalog.readableNotes("# Changes\n\n**A fix**"), "Changes\n\nA fix")
+        XCTAssertEqual(AppUpdateCatalog.readableNotes(""), "")
+        XCTAssertEqual(AppUpdateCatalog.readableNotes("```\nunclosed # code"), "unclosed # code")
+        try renderNotes(AppUpdateCatalog.readableNotes(body))
+    }
+
+    /// The popover as drawn; `LLMINI_UPDATE_NOTES_RENDER_DIRECTORY` keeps the picture.
+    @MainActor private func renderNotes(_ notes: String) throws {
+        let host = NSHostingView(rootView: AppUpdateNotes(notes: notes).background(LLMiniUI.raised))
+        host.appearance = NSAppearance(named: .aqua)
+        host.setFrameSize(NSSize(width: 420, height: 300))
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        guard let directory = ProcessInfo.processInfo.environment["LLMINI_UPDATE_NOTES_RENDER_DIRECTORY"] else { return }
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            .write(to: URL(fileURLWithPath: directory).appendingPathComponent("whats-new-popover.png"))
+    }
+
     func testSignatureVerificationPrecedesAnyArchiveWrite() throws {
         let key = Curve25519.Signing.PrivateKey(), other = Curve25519.Signing.PrivateKey(), bytes = try zip([("LLMmini.app/a", .file, Data("fixture".utf8))]), stage = try directory()
         XCTAssertThrowsError(try AppUpdateArchive.extractVerified(bytes, signature: other.signature(for: bytes), publicKey: key.publicKey.rawRepresentation, into: stage))

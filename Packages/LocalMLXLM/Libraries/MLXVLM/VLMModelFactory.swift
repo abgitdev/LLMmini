@@ -105,6 +105,7 @@ public enum VLMTypeRegistry {
         "lfm2_vl": create(LFM2VLConfiguration.self, LFM2VL.init),
         "lfm2-vl": create(LFM2VLConfiguration.self, LFM2VL.init),
         "glm_ocr": create(GlmOcrConfiguration.self, GlmOcr.init),
+        "qwen4_moe": create(Qwen4MoEConfiguration.self, Qwen4MoE.init),
     ])
 }
 
@@ -332,6 +333,16 @@ public final class VLMModelFactory: GenericModelFactory {
     /// registry of model id to configuration, e.g. `mlx-community/paligemma-3b-mix-448-8bit`
     public let modelRegistry: AbstractModelRegistry
 
+    /// Override processor type based on model type for models that need special handling
+    /// Mistral3 models ship with "PixtralProcessor" in their config but need Mistral3Processor
+    /// to handle spatial merging correctly
+    static let processorTypeOverrides: [String: String] = [
+        "mistral3": "Mistral3Processor",
+        "gemma4_unified": "Gemma4UnifiedProcessor",
+        // The Qwen4 processor is the Qwen3-VL one; mlx-community conversions omit it.
+        "qwen4_moe": "Qwen3VLProcessor",
+    ]
+
     public func _load(
         configuration: ResolvedModelConfiguration,
         tokenizerLoader: any TokenizerLoader
@@ -393,7 +404,9 @@ public final class VLMModelFactory: GenericModelFactory {
         // but the config file is small and model loading is not a high-concurrency path.
         async let tokenizerTask = tokenizerLoader.load(
             from: configuration.tokenizerDirectory)
-        async let processorConfigTask = loadProcessorConfig(from: modelDirectory)
+        async let processorConfigTask = loadProcessorConfig(
+            from: modelDirectory,
+            processorTypeOverride: Self.processorTypeOverrides[baseConfig.modelType])
 
         try loadWeights(
             modelDirectory: modelDirectory, model: model,
@@ -401,9 +414,9 @@ public final class VLMModelFactory: GenericModelFactory {
 
         let tokenizer = try await tokenizerTask
         let processorConfigData: Data
-        let baseProcessorConfig: BaseProcessorConfiguration
+        let processorType: String
         do {
-            (processorConfigData, baseProcessorConfig) = try await processorConfigTask
+            (processorConfigData, processorType) = try await processorConfigTask
         } catch let error as ProcessorConfigError {
             if let decodingError = error.underlying as? DecodingError {
                 throw ModelFactoryError.configurationDecodingError(
@@ -412,16 +425,6 @@ public final class VLMModelFactory: GenericModelFactory {
             throw ModelFactoryError.configurationFileError(
                 error.filename, configuration.name, error.underlying)
         }
-
-        // Override processor type based on model type for models that need special handling
-        // Mistral3 models ship with "PixtralProcessor" in their config but need Mistral3Processor
-        // to handle spatial merging correctly
-        let processorTypeOverrides: [String: String] = [
-            "mistral3": "Mistral3Processor",
-            "gemma4_unified": "Gemma4UnifiedProcessor",
-        ]
-        let processorType =
-            processorTypeOverrides[baseConfig.modelType] ?? baseProcessorConfig.processorClass
 
         let processor = try await processorRegistry.createModel(
             configuration: processorConfigData,
@@ -454,12 +457,22 @@ private struct ProcessorConfigError: Error {
     let underlying: Error
 }
 
-/// Loads processor configuration, preferring preprocessor_config.json over processor_config.json.
+/// The `processor_class` a processor configuration may declare.
+private struct DeclaredProcessorConfiguration: Decodable {
+    let processorClass: String?
+
+    enum CodingKeys: String, CodingKey {
+        case processorClass = "processor_class"
+    }
+}
+
+/// Loads processor configuration, preferring preprocessor_config.json over processor_config.json,
+/// and the processor type: `processorTypeOverride` when given, else the declared `processor_class`.
 /// Marked async to enable parallel scheduling via async let, though the underlying I/O is synchronous.
 /// Throws ProcessorConfigError wrapping any underlying error with the filename.
-private func loadProcessorConfig(from modelDirectory: URL) async throws -> (
-    Data, BaseProcessorConfiguration
-) {
+func loadProcessorConfig(from modelDirectory: URL, processorTypeOverride: String?)
+    async throws -> (Data, String)
+{
     let processorConfigURL = modelDirectory.appending(component: "processor_config.json")
     let preprocessorConfigURL = modelDirectory.appending(component: "preprocessor_config.json")
     let url =
@@ -468,8 +481,14 @@ private func loadProcessorConfig(from modelDirectory: URL) async throws -> (
         : processorConfigURL
     do {
         let data = try Data(contentsOf: url)
+        let declared = try JSONDecoder.json5().decode(
+            DeclaredProcessorConfiguration.self, from: data)
+        if let processorType = processorTypeOverride ?? declared.processorClass {
+            return (data, processorType)
+        }
+        // Without a processor type, fail as a configuration without `processor_class` does.
         let config = try JSONDecoder.json5().decode(BaseProcessorConfiguration.self, from: data)
-        return (data, config)
+        return (data, config.processorClass)
     } catch {
         throw ProcessorConfigError(filename: url.lastPathComponent, underlying: error)
     }

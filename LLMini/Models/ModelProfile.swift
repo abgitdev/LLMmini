@@ -794,6 +794,33 @@ struct ModelCardSampling: Hashable, Sendable {
     }
 }
 
+/// A model author's published sampler for each thinking mode, for families whose
+/// packages carry only the thinking values in generation_config. It ranks as a card
+/// in the package would: an exact profile, a card in the package and a chat's own
+/// (custom) values still win, and every other family is unaffected.
+enum ModelAuthorCardSampling {
+    struct Recommendation: Equatable {
+        let values: ModelProfile.Sampling
+        let source: String
+    }
+
+    /// Qwen4 model card, "Best Practices": thinking `temperature=1.0, top_p=0.95,
+    /// top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0`;
+    /// non-thinking `temperature=0.7, top_p=0.80, top_k=20, min_p=0.0,
+    /// presence_penalty=1.5, repetition_penalty=1.0`.
+    static let qwen4Architectures: Set<String> = ["qwen4_moe", "qwen4_moe_text", "qwen4exp"]
+    static let qwen4Thinking = ModelProfile.Sampling(temperature: 1.0, topP: 0.95, topK: 20, minP: 0,
+                                                     presencePenalty: 0, repetitionPenalty: 1.0)
+    static let qwen4NonThinking = ModelProfile.Sampling(temperature: 0.7, topP: 0.8, topK: 20, minP: 0,
+                                                        presencePenalty: 1.5, repetitionPenalty: 1.0)
+
+    static func recommended(architecture: String?, thinking: Bool) -> Recommendation? {
+        guard let architecture = architecture?.lowercased(), qwen4Architectures.contains(architecture) else { return nil }
+        return Recommendation(values: thinking ? qwen4Thinking : qwen4NonThinking,
+                              source: "model card:huggingface.co/Qwen/Qwen4-35B-A3B")
+    }
+}
+
 extension DiscoveredModel {
     func automaticSampling(agent: Bool, thinking: Bool) -> ResolvedModelSampling {
         let inherited = capabilities.recommendedSampling
@@ -808,7 +835,9 @@ extension DiscoveredModel {
             baseModelMatch: profileBaseModelMatch,
             card: cardSampling, package: profilePackageSampling, metadata: ggufSampling,
             architecture: detected, legacyPackage: legacyPackage, legacyRecommendation: inherited,
-            architectureName: architecture, agent: agent, thinking: thinking)
+            architectureName: architecture,
+            authorCard: ModelAuthorCardSampling.recommended(architecture: architecture, thinking: thinking),
+            agent: agent, thinking: thinking)
     }
 
     static func resolveSampling(profile modelProfile: ModelProfile?, profileSource: String = "bundled profile",
@@ -816,6 +845,7 @@ extension DiscoveredModel {
         package profilePackageSampling: ModelProfile.Sampling, metadata ggufSampling: ModelProfile.Sampling = .init(),
         architecture: ModelSamplingRecommendations? = nil, legacyPackage: ModelProfile.Sampling? = nil,
         legacyRecommendation: ModelSamplingRecommendations? = nil, architectureName: String? = nil,
+        authorCard: ModelAuthorCardSampling.Recommendation? = nil,
         agent: Bool, thinking: Bool) -> ResolvedModelSampling {
         var result = ResolvedModelSampling()
         let profile = agent ? (modelProfile?.codingSampling ?? .init()).merging(baseModelMatch?.codingSampling)
@@ -858,6 +888,7 @@ extension DiscoveredModel {
         let card = cardSampling.resolve(agent: agent, thinking: thinking)
         result.fill(card.values) { card.sources[$0] ?? "model card" }
         result.variants = card.variants; result.notes = card.notes
+        if let authorCard { result.fill(authorCard.values) { _ in authorCard.source } }
         result.fill(profilePackageSampling) { _ in "generation_config:generation_config.json" }
         result.fill(ggufSampling) { _ in "GGUF metadata:general.sampling" }
         if !result.sources.isEmpty {

@@ -23,7 +23,8 @@ PUBLIC_DOCS = {'docs/RELEASE.md', 'docs/BUILDING.md', 'docs/ENGINES.md', 'docs/L
                'docs/images/llmmini-hero.png', 'docs/images/tour.gif', 'docs/images/mode-menu.png',
                'docs/images/agent-run.png', 'docs/images/computer-use.png', 'docs/images/council.png',
                'docs/images/compare.png', 'docs/images/introduction.png', 'docs/images/theme-dark.png',
-               'docs/images/theme-light.png', 'docs/images/theme-glow-right.png', 'docs/images/theme-glow-left.png'}
+               'docs/images/theme-light.png', 'docs/images/theme-glow-right.png', 'docs/images/theme-glow-left.png',
+               'docs/images/speculative-decoding.png'}
 
 
 def digest(data):

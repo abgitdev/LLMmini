@@ -213,7 +213,7 @@ final class G1GGUFContextFitTests: XCTestCase {
             }
             XCTAssertEqual(tokens, 16_384); XCTAssertEqual(needed, need); XCTAssertEqual(limitBytes, limit)
             let text = error.localizedDescription
-            XCTAssertTrue(text.contains("31") && text.contains("26.8") && text.contains("16,384"), text)
+            XCTAssertTrue(text.contains("28.87 GB") && text.contains("24.96 GB") && text.contains("16,384"), text)
             XCTAssertFalse(text.contains("code -3"), text)
         }
         XCTAssertEqual(attempts.last, 16_384)
@@ -221,7 +221,7 @@ final class G1GGUFContextFitTests: XCTestCase {
         XCTAssertEqual(attempts, attempts.sorted(by: >))
         // A decode that failed under the limit names the limit and other apps.
         let under = GGUFRuntimeError.contextDoesNotFitGPU(tokens: 16_384, neededBytes: 26_700_000_000, limitBytes: limit)
-        XCTAssertTrue(under.localizedDescription.contains("26.8") && under.localizedDescription.contains("other apps"),
+        XCTAssertTrue(under.localizedDescription.contains("24.96 GB") && under.localizedDescription.contains("other apps"),
                       under.localizedDescription)
     }
 
@@ -437,5 +437,183 @@ final class PhysicalG1GGUFContextFitTests: XCTestCase {
         XCTAssertEqual(LoadedModelContext.rowTokens(selected: 65_536, loaded: context), window)
         try await runtime.unload()
         XCTAssertFalse(engine.isModelLoaded)
+    }
+}
+
+/// When Metal's working set, not system memory, decides a GGUF load: the
+/// runtime says that no context helps, the row and dialog say so before the
+/// load, and a window the GPU held down says why.
+final class GGUFGPUWorkingSetTruthTests: XCTestCase {
+    private let limit: UInt64 = 26_800_603_136
+    private let gib = ModelLoadMemory.gib
+    /// 20,480 bytes per token, no fixed caches.
+    private func shape(weights: UInt64) -> GGUFContextModelShape {
+        GGUFContextModelShape(trainingContextTokens: 131_072, modelBytes: weights,
+            layers: Array(repeating: .init(headCountKV: 4, keyLength: 128, valueLength: 128), count: 10))
+    }
+    /// `weights`: resident tensor bytes as llama.cpp counts them; `table`: a
+    /// memory-mapped table (in its own shard or not); `projector`: a vision
+    /// projector file, which the package size counts and the runtime does not;
+    /// `padding`: what tensor alignment adds to the header's byte count.
+    private func model(weights: Int64, table: Int64 = 0, projector: Int64 = 0, padding: Int64 = 0,
+                       format: ModelPackageFormat = .gguf) throws -> DiscoveredModel {
+        var metadata = PreparedModelMetadata()
+        metadata.kvPerToken = try XCTUnwrap(GGUFContextSizingPolicy.kvLayout(shape(weights: UInt64(weights)))).perToken
+        metadata.ggufWeightTensorBytes = UInt64(weights + table + padding)
+        metadata.diskBackedWeightBytes = UInt64(table)
+        return DiscoveredModel(name: "Fixture", inspection: ModelPackageInspection(
+            canonicalURL: URL(fileURLWithPath: "/tmp/gpu-fit-fixture"), format: format, architecture: "llama",
+            kind: .llm, capabilities: ModelCapabilities(), weightLayout: nil, sizeBytes: weights + table + projector,
+            incompatibilities: [], preOpensThinking: false, directEntryCount: 1, isModelPackage: true,
+            preparedMetadata: metadata))
+    }
+
+    func testNoWindowBesideTheWeightsFailsWithTheGPUAndBothNumbers() throws {
+        let weights: UInt64 = 27_000_000_000
+        for (requested, overcommit) in [(Int?.some(4_096), true), (4_096, false), (nil, false), (65_536, true)] {
+            XCTAssertThrowsError(try GGUFContextSizingPolicy.select(shape: shape(weights: weights),
+                physicalMemoryBytes: 32 * gib, requestedTokens: requested, memoryPolicy: .balanced,
+                allowMemoryOvercommit: overcommit, gpuWorkingSetBytes: limit)) { error in
+                guard case GGUFRuntimeError.modelDoesNotFitGPU(let needed, let allowed) = error else {
+                    return XCTFail("\(requested ?? 0): \(error)")
+                }
+                XCTAssertEqual(needed, weights + GGUFContextSizingPolicy.gpuComputeReserveBytes + 2_048 * 20_480)
+                XCTAssertEqual(allowed, limit)
+                XCTAssertEqual(error.localizedDescription, "This model does not fit this Mac's GPU memory: the weights and working buffers need about 26.68 GB, and this Mac allows 24.96 GB. A smaller context cannot help; choose a smaller model.")
+            }
+        }
+        // Without a working-set reading system memory decides, with the old (now localized) advice.
+        XCTAssertThrowsError(try GGUFContextSizingPolicy.select(shape: shape(weights: weights),
+            physicalMemoryBytes: 28 * gib, requestedTokens: 4_096, memoryPolicy: .balanced)) { error in
+            guard case GGUFRuntimeError.contextMemoryBudgetExceeded = error else { return XCTFail("\(error)") }
+            XCTAssertTrue(error.localizedDescription.hasSuffix("Choose Automatic or a smaller GGUF context in Settings."))
+        }
+    }
+
+    func testWindowHeldDownByTheGPUIsMarkedAndMatchesThePreloadFigure() throws {
+        let weights: UInt64 = 24_700_000_000
+        let reduced = try GGUFContextSizingPolicy.select(shape: shape(weights: weights), physicalMemoryBytes: 32 * gib,
+            requestedTokens: 65_536, memoryPolicy: .balanced, allowMemoryOvercommit: true, gpuWorkingSetBytes: limit)
+        XCTAssertEqual(reduced.selectedTokens, 22_528)
+        XCTAssertTrue(reduced.limitedByGPU)
+        let fit = try XCTUnwrap(ModelLoadMemory.gpuFit(model: model(weights: Int64(weights)), workingSet: limit))
+        XCTAssertEqual(fit.largestWindow, reduced.selectedTokens, "the dialog names the window the runtime picks")
+        // A window that fits as asked, and an automatic one, are not marked.
+        XCTAssertFalse(try GGUFContextSizingPolicy.select(shape: shape(weights: weights), physicalMemoryBytes: 32 * gib,
+            requestedTokens: 16_384, memoryPolicy: .balanced, allowMemoryOvercommit: true, gpuWorkingSetBytes: limit).limitedByGPU)
+        XCTAssertFalse(try GGUFContextSizingPolicy.select(shape: shape(weights: 4 * gib), physicalMemoryBytes: 32 * gib,
+            requestedTokens: nil, memoryPolicy: .balanced, gpuWorkingSetBytes: limit).limitedByGPU)
+        // An automatic window that Metal alone held down is marked too; one
+        // held down by system memory is not.
+        let automatic = try GGUFContextSizingPolicy.select(shape: shape(weights: weights), physicalMemoryBytes: 64 * gib,
+            requestedTokens: nil, memoryPolicy: .balanced, gpuWorkingSetBytes: limit)
+        XCTAssertEqual(automatic.selectedTokens, 22_528)
+        XCTAssertTrue(automatic.limitedByGPU)
+        let bySystem = try GGUFContextSizingPolicy.select(shape: shape(weights: 28 * gib), physicalMemoryBytes: 32 * gib,
+            requestedTokens: nil, memoryPolicy: .balanced, gpuWorkingSetBytes: 64 * gib)
+        XCTAssertTrue(bySystem.wasAutomaticallyReduced)
+        XCTAssertFalse(bySystem.limitedByGPU)
+
+        let byGPU = LoadedModelContext(window: 18_432, requested: 65_536, limitedByGPU: true)
+        XCTAssertEqual(byGPU.reductionCaption, "Reduced from 65,536: a larger window does not fit this Mac's GPU memory with this model.")
+        XCTAssertEqual(LoadedModelContext(window: 18_432, requested: 65_536).reductionCaption,
+                       "Loaded with 18,432 tokens: 65,536 did not fit this Mac's memory.")
+        XCTAssertNil(LoadedModelContext(window: 65_536, requested: 65_536, limitedByGPU: true).reductionCaption)
+    }
+
+    func testDialogSaysTheGPUDecidesButKeepsLoadAnywayForTheRuntimeToJudge() throws {
+        let large = try model(weights: 27_000_000_000)
+        let fit = try XCTUnwrap(ModelLoadMemory.gpuFit(model: large, workingSet: limit))
+        XCTAssertTrue(fit.fitsNoWindow)
+        let request = ModelLoadMemory.Request(modelName: large.name,
+            estimate: ModelLoadMemory.estimate(model: large, context: 8_192, speculativeDecoding: false),
+            policy: .balanced, physical: 32 * gib, used: 8 * gib, gpu: fit)
+        XCTAssertTrue(request.needsConfirmation)
+        XCTAssertNil(request.smallerContext, "a smaller context cannot help")
+        XCTAssertTrue(request.explanation.contains("By this estimate the model does not fit this Mac's GPU memory"), request.explanation)
+        XCTAssertTrue(request.explanation.contains("Load anyway will most likely fail"))
+        // The dialog and the runtime error show this Mac's limit as one number.
+        XCTAssertTrue(request.explanation.contains("this Mac allows \(ModelLoadMemory.size(limit))"), request.explanation)
+        XCTAssertTrue(GGUFRuntimeError.modelDoesNotFitGPU(neededBytes: fit.needed, limitBytes: limit).localizedDescription
+            .contains("this Mac allows \(ModelLoadMemory.size(limit))"))
+        XCTAssertFalse(request.explanation.contains("explicitly load anyway"))
+
+        let fitting = try model(weights: 24_700_000_000)
+        let held = ModelLoadMemory.Request(modelName: fitting.name,
+            estimate: ModelLoadMemory.estimate(model: fitting, context: 65_536, speculativeDecoding: false),
+            policy: .balanced, physical: 32 * gib, used: 4 * gib,
+            gpu: ModelLoadMemory.gpuFit(model: fitting, workingSet: limit))
+        XCTAssertTrue(held.needsConfirmation)
+        XCTAssertTrue(held.explanation.contains("Load anyway loads a window of about 22,528 tokens: a larger one does not fit this Mac's GPU memory with this model."), held.explanation)
+        XCTAssertNotNil(held.smallerContext)
+        // MLX and unknown working sets get no GPU line.
+        XCTAssertNil(ModelLoadMemory.gpuFit(model: try model(weights: 27_000_000_000, format: .mlxSafetensors), workingSet: limit))
+        XCTAssertNil(ModelLoadMemory.gpuFit(model: large, workingSet: nil))
+    }
+
+    /// Three package shapes: a separate table shard, a projector and a draft
+    /// head beside a model that loads with a smaller window; one that cannot
+    /// fit; one that fits whole. Only the second is called too big.
+    func testPreloadFigureCountsWhatTheRuntimeCountsForThreePackageShapes() throws {
+        func label(_ model: DiscoveredModel) -> Bool {
+            ModelLoadMemory.gpuFit(model: model, workingSet: limit)?.fitsNoWindow == true
+        }
+        func runtime(_ weights: UInt64, _ requested: Int) throws -> GGUFContextSizingResult {
+            try GGUFContextSizingPolicy.select(shape: shape(weights: weights), physicalMemoryBytes: 32 * gib,
+                requestedTokens: requested, memoryPolicy: .balanced, allowMemoryOvercommit: true, gpuWorkingSetBytes: limit)
+        }
+        // 1. Loads reduced. The package size with its projector would have
+        //    passed the limit; header padding may cost one step of the estimate.
+        let reduced = try model(weights: 24_700_000_000, table: 11_500_000_000, projector: 900_000_000, padding: 8_000_000)
+        XCTAssertGreaterThan(UInt64(reduced.sizeBytes) - reduced.preparedMetadata.diskBackedWeightBytes
+            + GGUFContextSizingPolicy.gpuComputeReserveBytes, limit, "the old figure called this model too big")
+        XCTAssertFalse(label(reduced))
+        let loaded = try runtime(24_700_000_000, 65_536)
+        XCTAssertTrue(loaded.limitedByGPU)
+        let predicted = try XCTUnwrap(ModelLoadMemory.gpuFit(model: reduced, workingSet: limit)?.largestWindow)
+        XCTAssertLessThanOrEqual(predicted, loaded.selectedTokens)
+        XCTAssertLessThanOrEqual(loaded.selectedTokens - predicted, GGUFContextSizingPolicy.minimumContextTokens)
+        // 2. Cannot fit: labelled, and the runtime refuses with the GPU error.
+        let tooBig = try model(weights: 27_000_000_000, table: 15_000_000_000, projector: 900_000_000, padding: 8_000_000)
+        XCTAssertTrue(label(tooBig))
+        XCTAssertThrowsError(try runtime(27_000_000_000, 65_536)) {
+            guard case GGUFRuntimeError.modelDoesNotFitGPU = $0 else { return XCTFail("\($0)") }
+        }
+        // 3. Fits whole: no label and no predicted window in the dialog.
+        let fits = try model(weights: 23_000_000_000, table: 10_000_000_000, projector: 600_000_000)
+        XCTAssertFalse(label(fits))
+        XCTAssertEqual(try runtime(23_000_000_000, 65_536).selectedTokens, 65_536)
+        let request = ModelLoadMemory.Request(modelName: fits.name,
+            estimate: ModelLoadMemory.estimate(model: fits, context: 65_536, speculativeDecoding: false),
+            policy: .balanced, physical: 32 * gib, used: 4 * gib, gpu: ModelLoadMemory.gpuFit(model: fits, workingSet: limit))
+        XCTAssertFalse(request.explanation.contains("GPU memory"), request.explanation)
+        // A model just past the limit by less than the margin is not called too big.
+        let border = ModelLoadMemory.gpuFit(model: try model(weights: Int64(limit - GGUFContextSizingPolicy.gpuComputeReserveBytes
+            - 2_048 * 20_480) + 1_000_000), workingSet: limit)
+        XCTAssertEqual(border?.largestWindow, nil)
+        XCTAssertEqual(border?.fitsNoWindow, false)
+        // Without the tensor figure from discovery there is no GPU claim at all.
+        var unread = try model(weights: 27_000_000_000)
+        unread.preparedMetadata.ggufWeightTensorBytes = nil
+        XCTAssertNil(ModelLoadMemory.gpuFit(model: unread, workingSet: limit))
+    }
+
+    func testNewSentencesAreTranslatedForEverySupportedLanguage() throws {
+        let keys = [
+            "The requested %@-token GGUF context needs about %@ GB of KV memory, but the current safe budget is %@ GB. Choose Automatic or a smaller GGUF context in Settings.",
+            "This model does not fit this Mac's GPU memory: the weights and working buffers need about %@ GB, and this Mac allows %@ GB. A smaller context cannot help; choose a smaller model.",
+            "Reduced from %@: a larger window does not fit this Mac's GPU memory with this model.",
+            "By this estimate the model does not fit this Mac's GPU memory: the weights and working buffers need about %@, and this Mac allows %@. A smaller context cannot help, and Load anyway will most likely fail.",
+            "Load anyway loads a window of about %@ tokens: a larger one does not fit this Mac's GPU memory with this model.",
+            "Too big for this Mac's GPU",
+        ]
+        for language in ["ru", "de", "es", "fr", "it", "pt-BR", "nl", "pl", "uk", "tr", "zh-Hans", "zh-Hant", "ja", "ko", "hi", "id", "vi", "th"] {
+            let bundle = try XCTUnwrap(Bundle.main.url(forResource: language, withExtension: "lproj").flatMap(Bundle.init(url:)))
+            for key in keys {
+                let translated = bundle.localizedString(forKey: key, value: "MISSING_TRANSLATION", table: nil)
+                XCTAssertNotEqual(translated, "MISSING_TRANSLATION", language + key)
+                XCTAssertNotEqual(translated, key, language + key)
+            }
+        }
     }
 }

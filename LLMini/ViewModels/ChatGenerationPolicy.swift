@@ -695,8 +695,9 @@ enum IsolatedSubagentFinalizationPolicy {
         // Expert consumed all 1,024 tokens and the Council never reached the
         // Critic. Use the family's documented non-thinking sampler for Qwen;
         // every other model keeps the user's sampler, with a small non-greedy
-        // fallback only when the configured value would select argmax.
-        if architecture == "qwen3" || architecture == "qwen3_5" {
+        // fallback only when the configured value would select argmax. Qwen4's
+        // card documents the same non-thinking sampler.
+        if ["qwen3", "qwen3_5", "qwen4_moe", "qwen4_moe_text"].contains(architecture ?? "") {
             parameters.temperature = 0.7
             parameters.topP = 0.8
             parameters.topK = 20

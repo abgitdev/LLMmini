@@ -11,6 +11,18 @@ struct ModelContextControl: View {
     @State private var context = 0
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            contextButton
+            // A smaller window than asked for is said where the number is.
+            if let caption = loaded?.reductionCaption {
+                Text(verbatim: caption).font(LLMiniType.caption).foregroundStyle(LLMiniUI.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("model.loadedContextRow")
+            }
+        }
+    }
+
+    private var contextButton: some View {
         Button { showsContext = true } label: {
             HStack(spacing: 4) {
                 Text("Context: \(LoadedModelContext.rowTokens(selected: context, loaded: loaded).formatted()) tokens")
@@ -112,7 +124,13 @@ struct ModelFitRow: View {
                     .foregroundStyle(LLMiniUI.inkMuted)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                if status.needsConfirmation {
+                if status.gpu?.fitsNoWindow == true {
+                    // Load anyway cannot raise Metal's limit; do not suggest it.
+                    Text(String(localized: "Too big for this Mac's GPU"))
+                        .font(LLMiniType.caption)
+                        .foregroundStyle(LLMiniUI.warn)
+                        .lineLimit(1)
+                } else if status.needsConfirmation {
                     Text(status.exceedsPhysicalMemory
                          ? String(localized: "Too big for this Mac")
                          : String(localized: "Load anyway may be needed"))
@@ -124,7 +142,7 @@ struct ModelFitRow: View {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule().fill(LLMiniUI.track)
-                    Capsule().fill(status.needsConfirmation ? LLMiniUI.warn : LLMiniUI.accent)
+                    Capsule().fill(status.needsConfirmation || status.gpu?.fitsNoWindow == true ? LLMiniUI.warn : LLMiniUI.accent)
                         .frame(width: geometry.size.width * fraction)
                 }
             }

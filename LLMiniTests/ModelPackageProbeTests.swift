@@ -410,6 +410,24 @@ final class ModelPackageProbeTests: XCTestCase {
         XCTAssertEqual(try selected.applyChatTemplate(messages: [["role":"user", "content":"a"]], tools: nil, additionalContext: nil), [1])
     }
 
+    /// Qwen4 writes XML function calls and returns results in a `tool` turn,
+    /// without `<tool_response>`. A prose mention without a call envelope stays undeclared.
+    func testToolTurnTemplateDeclaresNativeXMLToolsOnlyWithAFunctionEnvelope() async throws {
+        let declared = "{# tools tool_calls <tool_call></tool_call> <function=></function> <parameter=></parameter> #}"
+            + "{{ '<|im_start|>tool\\n' }}"
+        let prose = "{# tools tool_calls: answer with <tool_call> #}{{ '<|im_start|>tool\\n' }}"
+        XCTAssertEqual(MLXToolCallFormatPolicy.declaration(in: declared), .xmlFunction)
+        XCTAssertNil(MLXToolCallFormatPolicy.declaration(in: prose))
+        for (template, expected) in [(declared, ModelCapabilityState.declared), (prose, .unknown)] {
+            let root = try makeTemporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            try writeQwen4MoEShapedPackage(modelType: "qwen4_moe", to: root)
+            try Data(template.utf8).write(to: root.appendingPathComponent("chat_template.jinja"))
+            let inspection = try await ModelPackageProbe.probe(at: root)
+            XCTAssertEqual(inspection.capabilities.toolCalling, expected, template)
+        }
+    }
+
     func testGraniteNativeXMLProcessorRecognizesSplitCallsAndPreservesLiteralStringData() async throws {
         let root = try makeScopedTokenizerFixture()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -776,6 +794,164 @@ final class ModelPackageProbeTests: XCTestCase {
         let result = try await ModelPackageProbe.probe(at: root)
 
         XCTAssertTrue(result.isLoadable, result.incompatibilityDescription)
+    }
+
+    func testQwen3_5TokenizerClassPassesProbeAndLoadsAsBPEWhileUnknownClassIsRejected() async throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeConfig(validQwen3Configuration, to: root)
+        try writeSafetensors(to: root.appendingPathComponent("model.safetensors"))
+        try Data(#"{"model":{"type":"BPE","vocab":{"a":0,"b":1,"ab":2},"merges":[["a","b"]]}}"#.utf8)
+            .write(to: root.appendingPathComponent("tokenizer.json"))
+        let configURL = root.appendingPathComponent("tokenizer_config.json")
+
+        for tokenizerClass in ["Qwen3_5Tokenizer", "Qwen3_5TokenizerFast"] {
+            try Data(#"{"tokenizer_class":"\#(tokenizerClass)","clean_up_tokenization_spaces":false}"#.utf8)
+                .write(to: configURL)
+            let result = try await ModelPackageProbe.probe(at: root)
+            XCTAssertTrue(result.isLoadable, "\(tokenizerClass): \(result.incompatibilityDescription)")
+            let tokenizer = try await LocalTokenizerLoader().load(from: root)
+            let encoded = tokenizer.encode(text: "abab", addSpecialTokens: false)
+            XCTAssertEqual(encoded, [2, 2], tokenizerClass)
+            XCTAssertEqual(tokenizer.decode(tokenIds: encoded, skipSpecialTokens: false), "abab", tokenizerClass)
+        }
+
+        try Data(#"{"tokenizer_class":"Qwen9ImaginaryTokenizer"}"#.utf8).write(to: configURL)
+        let rejected = try await ModelPackageProbe.probe(at: root)
+        XCTAssertTrue(rejected.incompatibilities.contains(.unsupportedTokenizerClass("Qwen9ImaginaryTokenizer")))
+        do {
+            _ = try await LocalTokenizerLoader().load(from: root)
+            XCTFail("An unknown tokenizer class must not load")
+        } catch Tokenizers.TokenizerError.unsupportedTokenizer(let name) {
+            XCTAssertEqual(name, "Qwen9ImaginaryTokenizer")
+        }
+    }
+
+    func testUnregisteredQwen4PackageStaysUnsupportedArchitectureAndIsPresentedAsAwaitingAnMLXUpdate() async throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeConfig(
+            """
+            {
+              "model_type": "qwen4_future",
+              "text_config": { "model_type": "qwen4_future_text", "hidden_size": 64, "num_hidden_layers": 2 },
+              "vision_config": { "model_type": "qwen4_future_vision", "depth": 2, "hidden_size": 32 },
+              "quantization": { "group_size": 64, "bits": 3 }
+            }
+            """, to: root)
+        try writeSafetensors(to: root.appendingPathComponent("model.safetensors"))
+        try writeTokenizerMetadata(to: root)
+
+        let inspection = try await ModelPackageProbe.probe(at: root)
+
+        XCTAssertFalse(inspection.isLoadable)
+        XCTAssertTrue(inspection.incompatibilities.contains(.unsupportedArchitecture("qwen4_future")),
+                      inspection.incompatibilityDescription)
+        let family = "Qwen4", architecture = "qwen4_future"
+        XCTAssertEqual(ModelAvailabilityStatus(model: DiscoveredModel(inspection: inspection)), .awaitsRuntimeUpdate(reason:
+            String(localized: "\(family) models need a newer MLX runtime than this version of LLMmini includes. Architecture \(architecture) will work after an LLMmini update that adds it.")))
+    }
+
+    /// Shaped like an mlx-community Qwen4 MoE conversion: its preprocessor
+    /// configuration has no `processor_class`, and it declares a video token
+    /// although the conversion takes no video.
+    private func writeQwen4MoEShapedPackage(modelType: String, to root: URL) throws {
+        try writeConfig(
+            """
+            {
+              "model_type": "\(modelType)",
+              "image_token_id": 248056, "video_token_id": 248057,
+              "vision_start_token_id": 248053, "vision_end_token_id": 248054,
+              "eos_token_id": [248046, 248044],
+              "text_config": {
+                "model_type": "qwen4_moe_text", "hidden_size": 64, "num_hidden_layers": 4,
+                "num_attention_heads": 4, "num_key_value_heads": 2, "head_dim": 16,
+                "layer_types": ["linear_attention", "linear_attention", "linear_attention", "full_attention"],
+                "max_position_embeddings": 1048576, "dtype": "bfloat16"
+              },
+              "vision_config": { "model_type": "qwen4_moe_vision", "depth": 2, "hidden_size": 32, "num_heads": 2,
+                                 "patch_size": 16, "spatial_merge_size": 2, "temporal_patch_size": 2 },
+              "quantization": { "group_size": 64, "bits": 3 }
+            }
+            """, to: root)
+        try writeSafetensors(to: root.appendingPathComponent("model.safetensors"))
+        try Data(#"""
+            {"version":"1.0","added_tokens":[{"id":2,"content":"<|im_end|>","special":true}],
+             "model":{"type":"BPE","vocab":{"a":0,"b":1},"merges":[]}}
+            """#.utf8).write(to: root.appendingPathComponent("tokenizer.json"))
+        try Data(#"{"tokenizer_class":"TokenizersBackend","bos_token":null,"eos_token":"<|im_end|>"}"#.utf8)
+            .write(to: root.appendingPathComponent("tokenizer_config.json"))
+        try Data(#"{"temperature":1.0,"top_k":20,"top_p":0.95,"eos_token_id":[248046,248044]}"#.utf8)
+            .write(to: root.appendingPathComponent("generation_config.json"))
+        try Data(#"""
+            {"size":{"longest_edge":16777216,"shortest_edge":65536},"patch_size":16,"temporal_patch_size":2,"merge_size":2,
+             "image_mean":[0.5,0.5,0.5],"image_std":[0.5,0.5,0.5],"image_processor_type":"Qwen2VLImageProcessorFast"}
+            """#.utf8).write(to: root.appendingPathComponent("preprocessor_config.json"))
+        try Data(#"""
+            {%- if reasoning_effort is not none and reasoning_effort not in ('xhigh', 'high', 'low', 'off') -%}{{ raise_exception('effort') }}{%- endif -%}
+            {%- for message in messages -%}{{ message.role }}{%- endfor -%}{%- if enable_thinking is false -%}x{%- endif -%}
+            {%- if preserve_thinking -%}y{%- endif -%}{{ '<|im_start|>assistant\n<think>' }}
+            """#.utf8).write(to: root.appendingPathComponent("chat_template.jinja"))
+    }
+
+    /// Passes once the runtime registers `qwen4_moe` in `VLMTypeRegistry`.
+    func testQwen4MoEPackageWithoutProcessorClassIsAnImageOnlyThinkingModel() async throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeQwen4MoEShapedPackage(modelType: "qwen4_moe", to: root)
+
+        let inspection = try await ModelPackageProbe.probe(at: root)
+
+        XCTAssertEqual(inspection.kind, .vlm)
+        XCTAssertEqual(inspection.capabilities.visionInput, .declared)
+        XCTAssertEqual(inspection.capabilities.videoInput, .unavailable)
+        XCTAssertEqual(inspection.capabilities.thinkingControl, .declared)
+        XCTAssertEqual(inspection.capabilities.reasoningEffortControl, .declared)
+        XCTAssertEqual(inspection.capabilities.reasoningStrengths, [.none, .low, .high, .xhigh])
+        XCTAssertTrue(inspection.preOpensThinking)
+        XCTAssertEqual(inspection.quantizationLabel, "3bit")
+        XCTAssertEqual(inspection.incompatibilities, [], inspection.incompatibilityDescription)
+        XCTAssertTrue(inspection.isLoadable)
+        XCTAssertEqual(ModelUsagePresentation(model: DiscoveredModel(inspection: inspection)).inputs, [String(localized: "Images")])
+    }
+
+    /// The estimate and the runtime use the same n-gram table storage.
+    @MainActor
+    func testQwen4LoadAsksTheRuntimeForTheEstimatedTableStorage() async throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeQwen4MoEShapedPackage(modelType: "qwen4_moe", to: root)
+        let model = DiscoveredModel(inspection: try await ModelPackageProbe.probe(at: root))
+        final class Seen: @unchecked Sendable {
+            let lock = NSLock()
+            var storage: Qwen4ExpNGramTableStorage?
+        }
+        for (override, expected) in [(nil, Qwen4ExpNGramTableStorage.disk), (true, .disk), (false, .memory)] {
+            MLXDiskBackedTables.keepsNGramTablesOnDiskForTesting = override
+            defer { MLXDiskBackedTables.keepsNGramTablesOnDiskForTesting = nil }
+            let seen = Seen()
+            let engine = LLMEngine(modelLoader: { _ in
+                seen.lock.withLock { seen.storage = Qwen4ExpRuntime.ngramTableStorage }
+                return LoadedRuntimeModel._simulatedForTesting()
+            })
+            let loaded = await engine.load(model, from: model.sourceURL)
+            XCTAssertTrue(loaded, engine.errorMessage ?? "")
+            XCTAssertEqual(seen.lock.withLock { seen.storage }, expected, "\(String(describing: override))")
+            await engine.unload()
+        }
+    }
+
+    func testOnlyQwen4MoEMayOmitTheProcessorClass() async throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeQwen4MoEShapedPackage(modelType: "qwen3_vl", to: root)
+
+        let inspection = try await ModelPackageProbe.probe(at: root)
+
+        XCTAssertTrue(inspection.incompatibilities.contains(.malformedRuntimeMetadata("preprocessor_config.json")),
+                      inspection.incompatibilityDescription)
+        XCTAssertNil(ModelProcessorConfigurationAdapter.impliedProcessorClass(architecture: "qwen3_5_moe"))
+        XCTAssertEqual(ModelProcessorConfigurationAdapter.impliedProcessorClass(architecture: "qwen4_moe"), "Qwen3VLProcessor")
     }
 
     @MainActor

@@ -195,12 +195,18 @@ struct RoutedModelPickerContent: View {
 }
 
 enum ModelPickerOrdering {
-    static func groups(_ models: [DiscoveredModel]) -> (available: [DiscoveredModel], unsupported: [DiscoveredModel]) {
+    typealias Groups = (available: [DiscoveredModel], awaitingUpdate: [DiscoveredModel], unsupported: [DiscoveredModel])
+
+    static func groups(_ models: [DiscoveredModel]) -> Groups {
         let sorted = models.sorted {
             $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
+        let unavailable = sorted.filter { !$0.isLoadable && $0.externalEngine == nil }
+        func awaitsUpdate(_ model: DiscoveredModel) -> Bool {
+            if case .awaitsRuntimeUpdate = ModelAvailabilityStatus(model: model) { return true }; return false
+        }
         return (sorted.filter { $0.isLoadable || $0.externalEngine != nil },
-                sorted.filter { !$0.isLoadable && $0.externalEngine == nil })
+                unavailable.filter(awaitsUpdate), unavailable.filter { !awaitsUpdate($0) })
     }
 }
 
@@ -209,6 +215,7 @@ struct ModelPickerList<Row: View>: View {
     let selectedID: String?
     let compact: Bool
     @ViewBuilder let row: (DiscoveredModel) -> Row
+    @State private var showsAwaitingUpdate = false
     @State private var showsUnsupported = false
 
     var body: some View {
@@ -222,6 +229,16 @@ struct ModelPickerList<Row: View>: View {
                             explanation: String(localized: "Add a model folder in Model source settings."))
                     }
                     ForEach(groups.available) { model in row(model).id(model.id) }
+                    if !groups.awaitingUpdate.isEmpty {
+                        DisclosureGroup(isExpanded: $showsAwaitingUpdate) {
+                            ForEach(groups.awaitingUpdate) { model in row(model).id(model.id) }
+                        } label: {
+                            Text("\(String(localized: "Available after an MLX update")) (\(groups.awaitingUpdate.count))")
+                                .font(LLMiniType.caption).foregroundStyle(LLMiniUI.inkMuted)
+                        }
+                        .padding(.vertical, LLMiniUI.Space.sm)
+                        .accessibilityIdentifier("model.awaitingUpdateGroup")
+                    }
                     if !groups.unsupported.isEmpty {
                         DisclosureGroup(isExpanded: $showsUnsupported) {
                             ForEach(groups.unsupported) { model in row(model).id(model.id) }
@@ -234,7 +251,8 @@ struct ModelPickerList<Row: View>: View {
                     }
                 }
             }
-            .frame(height: compact ? ModelPickerRow.listHeight(count: groups.available.count + (groups.unsupported.isEmpty ? 0 : 1), compact: true) : nil)
+            .frame(height: compact ? ModelPickerRow.listHeight(count: groups.available.count
+                + (groups.awaitingUpdate.isEmpty ? 0 : 1) + (groups.unsupported.isEmpty ? 0 : 1), compact: true) : nil)
             .frame(minHeight: compact ? nil : 150,
                    maxHeight: compact ? nil : ModelPickerRow.listHeight(count: models.count, compact: false))
             .onAppear { revealSelection(proxy, groups: groups) }
@@ -242,9 +260,9 @@ struct ModelPickerList<Row: View>: View {
         }
     }
 
-    private func revealSelection(_ proxy: ScrollViewProxy,
-                                 groups: (available: [DiscoveredModel], unsupported: [DiscoveredModel])) {
+    private func revealSelection(_ proxy: ScrollViewProxy, groups: ModelPickerOrdering.Groups) {
         guard let selectedID else { return }
+        if groups.awaitingUpdate.contains(where: { $0.id == selectedID }) { showsAwaitingUpdate = true }
         if groups.unsupported.contains(where: { $0.id == selectedID }) { showsUnsupported = true }
         // Wait for the popover and disclosure rows to receive their real geometry.
         Task { @MainActor in
@@ -326,6 +344,7 @@ struct ModelPickerRow: View {
         if let chip = availability.chip { return chip }
         guard model.id != loadedModelID else { return nil }
         let status = memory
+        if status.gpu?.fitsNoWindow == true { return String(localized: "Too big for this Mac's GPU") }
         guard status.needsConfirmation else { return nil }
         return status.exceedsPhysicalMemory
             ? String(localized: "Too big for this Mac") : String(localized: "Needs Load anyway")

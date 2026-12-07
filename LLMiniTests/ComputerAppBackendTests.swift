@@ -452,7 +452,7 @@ private actor ComputerAppTestWorker: ComputerAppNativeServing {
 
 final class ComputerAppBackendTests: XCTestCase {
     @MainActor
-    func testOwnerCanDistinguishBindingAndArgumentRefusalsWithoutChangingModelText() async throws {
+    func testOwnerCanDistinguishBindingAndArgumentRefusalsWithoutLeakingArguments() async throws {
         let worker = ComputerAppTestWorker()
         let backend = try ComputerAppBackend(allowedBundleIdentifier: "com.example.Fixture", worker: worker,
             permissionState: { .init(screenCapture: true, accessibility: true) })
@@ -467,15 +467,137 @@ final class ComputerAppBackendTests: XCTestCase {
             ["app": .string("PRIVATE_UNAPPROVED_APP")],
             ["PRIVATE_ARGUMENT": .string("PRIVATE_VALUE")],
         ]
-        for arguments in requests {
+        let argumentRefusal = try XCTUnwrap(ComputerAppArgumentRefusal.message(tool: "get_app_state", reason: .unexpected))
+        let expected = [ComputerAppDiagnostic.invalidRequest.message, argumentRefusal]
+        for (arguments, message) in zip(requests, expected) {
             let outcome = try await provider.execute(.init(name: "get_app_state", arguments: arguments),
                 context: .init(taskID: UUID()))
-            XCTAssertEqual(outcome.payload, ComputerAppDiagnostic.invalidRequest.message)
+            XCTAssertEqual(outcome.payload, message)
         }
-        XCTAssertEqual(diagnostics, ["applicationBinding.invalidRequest", "argumentValidation.invalidRequest"])
-        XCTAssertEqual(cards, Array(repeating: ComputerAppDiagnostic.invalidRequest.message, count: 2))
-        XCTAssertFalse(diagnostics.compactMap { $0 }.joined().contains("PRIVATE"))
+        XCTAssertEqual(argumentRefusal, "get_app_state was refused; nothing was done. It has an argument this tool does not accept. Accepted: no arguments.")
+        XCTAssertEqual(diagnostics, ["applicationBinding.invalidRequest", "argumentValidation.invalidRequest other=1"])
+        XCTAssertEqual(cards, expected)
+        XCTAssertFalse((diagnostics.compactMap { $0 } + cards).joined().contains("PRIVATE"))
         await backend.stopAndWait()
+    }
+
+    @MainActor
+    func testScrollArgumentRefusalNamesToolReasonAndAcceptedArgumentsAndRecordsTheirShape() async throws {
+        let worker = ComputerAppTestWorker()
+        let backend = try ComputerAppBackend(allowedBundleIdentifier: "com.example.Fixture", worker: worker,
+            permissionState: { .init(screenCapture: true, accessibility: true) })
+        var diagnostics: [String?] = []
+        let provider = try ComputerAppToolProvider(backend: backend, applicationName: "Fixture",
+            onEvent: { _, _, _, _ in diagnostics.append(ComputerAppOwnerDiagnosticScope.current?.storageToken) },
+            onObservation: { _ in })
+        let refused: [([String: JSONValue], ComputerAppArgumentRefusal.Reason, String)] = [
+            (["element_index": .int(1_000_000_123), "direction": .string("down"), "pages": .double(0.5)], .pages,
+             "direction=down element_index=1000000123 pages=0.5"),
+            (["element_index": .int(1_000_000_123), "direction": .string("down"), "pages": .int(-1)], .pages,
+             "direction=down element_index=1000000123 pages=-1"),
+            (["element_index": .int(1_000_000_123), "direction": .string("sideways")], .direction,
+             "direction=sideways element_index=1000000123"),
+            (["element_index": .int(1_000_000_123), "direction": .string("down"), "amount": .int(300)], .unexpected,
+             "direction=down element_index=1000000123 other=1"),
+        ]
+        for (arguments, reason, shape) in refused {
+            let outcome = try await provider.execute(.init(name: "scroll", arguments: arguments), context: .init(taskID: UUID()))
+            XCTAssertEqual(outcome.payload, ComputerAppArgumentRefusal.message(tool: "scroll", reason: reason))
+            XCTAssertEqual(diagnostics.last, "argumentValidation.invalidRequest " + shape)
+            let token = try XCTUnwrap(diagnostics.last ?? nil)
+            XCTAssertEqual(ComputerAppOwnerDiagnostic(storageToken: token)?.arguments, shape)
+        }
+        XCTAssertEqual(ComputerAppArgumentRefusal.message(tool: "scroll", reason: .pages),
+            "scroll was refused; nothing was done. pages must be 1: one page is scrolled per call. Accepted: element_index (integer from the latest application state), direction (up, down, left or right), pages (1, the default).")
+        // Typed text and long words are measured, never kept.
+        let secret = "PRIVATE_TYPED_TEXT"
+        _ = try await provider.execute(.init(name: "type_text", arguments: [
+            "text": .string(secret), "mode": .string("PRIVATEMODEWORDTOOLONG")]), context: .init(taskID: UUID()))
+        XCTAssertEqual(diagnostics.last, "argumentValidation.invalidRequest mode=string(22) text=string(18)")
+        let requests = await worker.requests
+        XCTAssertTrue(requests.isEmpty, "Argument refusals never reach the native worker")
+        await backend.stopAndWait()
+    }
+
+    func testArgumentRefusalTextsAreAFiniteSetTheJournalKeeps() throws {
+        for tool in ComputerAppArgumentRefusal.accepted.keys {
+            let names = ComputerAppArgumentRefusal.accepted[tool]?.map(\.name) ?? []
+            for reason in ComputerAppArgumentRefusal.Reason.fixed + names.flatMap({ [ComputerAppArgumentRefusal.Reason.missing($0), .value($0)] }) {
+                let message = try XCTUnwrap(ComputerAppArgumentRefusal.message(tool: tool, reason: reason))
+                XCTAssertTrue(ComputerAppArgumentRefusal.recognizes(message, tool: tool))
+                XCTAssertFalse(ComputerAppArgumentRefusal.recognizes(message + " PRIVATE", tool: tool))
+                XCTAssertLessThan(message.utf8.count, 1_024)
+                let result = AgentRuntime.ToolResult(callID: UUID(), toolName: tool, content: message,
+                    error: .providerFailure(message), startedAt: .now, finishedAt: .now, attempt: 1,
+                    wasTruncated: false, outcomeKind: .failed, providerWasInvoked: true)
+                XCTAssertEqual(AgentRuntime.ComputerAppJournal.result(result).content, message)
+            }
+        }
+        XCTAssertFalse(ComputerAppArgumentRefusal.recognizes(
+            try XCTUnwrap(ComputerAppArgumentRefusal.message(tool: "click", reason: .pages)), tool: "scroll"))
+        // A forged refusal carrying other text is replaced by the fixed failure.
+        let forged = "scroll was refused; nothing was done. PRIVATE_PAGE_TEXT Accepted: no arguments."
+        let journaled = AgentRuntime.ComputerAppJournal.result(.init(callID: UUID(), toolName: "scroll", content: forged,
+            error: .providerFailure(forged), startedAt: .now, finishedAt: .now, attempt: 1, wasTruncated: false,
+            outcomeKind: .failed, providerWasInvoked: true))
+        XCTAssertEqual(journaled.content, AgentRuntime.ComputerAppJournal.failed)
+        // The runtime's own schema refusals name the tool and keep only accepted names.
+        let runtime: [(AgentRuntime.ToolError, ComputerAppArgumentRefusal.Reason)] = [
+            (.missingArguments(["direction"]), .missing("direction")),
+            (.missingArguments(["PRIVATE"]), .schema),
+            (.invalidArguments("Unknown argument(s): PRIVATE_NAME"), .unexpected),
+            (.invalidArguments("Argument pages must be number, received string \"PRIVATE\""), .value("pages")),
+            (.invalidArguments("PRIVATE"), .schema),
+        ]
+        for (error, reason) in runtime {
+            let expected = ComputerAppArgumentRefusal.message(tool: "scroll", reason: reason)
+            XCTAssertEqual(AgentRuntime.ComputerAppJournal.argumentRefusal(error, tool: "scroll"), expected)
+            let result = AgentRuntime.ComputerAppJournal.result(.init(callID: UUID(), toolName: "scroll",
+                content: "PRIVATE", error: error, startedAt: .now, finishedAt: .now, attempt: 1, wasTruncated: false,
+                outcomeKind: .failed, providerWasInvoked: false))
+            XCTAssertEqual(result.content, expected)
+            XCTAssertFalse(result.content.contains("PRIVATE"))
+        }
+    }
+
+    func testArgumentRefusalReasonsMatchTheAppsRefusalsAndSchemas() throws {
+        XCTAssertEqual(ComputerAppArgumentRefusal.reason(for: "The scroll target is outside the allowed window.", tool: "scroll"), .scrollOutside)
+        XCTAssertEqual(ComputerAppArgumentRefusal.reason(for: "Missing direction.", tool: "scroll"), .missing("direction"))
+        XCTAssertEqual(ComputerAppArgumentRefusal.reason(for: "Unsupported mode.", tool: "type_text"), .value("mode"))
+        XCTAssertEqual(ComputerAppArgumentRefusal.reason(for: "pages must be a bounded finite number.", tool: "scroll"), .value("pages"))
+        XCTAssertEqual(ComputerAppArgumentRefusal.reason(for: "Unexpected argument PRIVATE.", tool: "scroll"), .unexpected)
+        XCTAssertEqual(ComputerAppArgumentRefusal.reason(for: "Missing PRIVATE.", tool: "scroll"), .schema)
+        XCTAssertEqual(ComputerAppArgumentRefusal.reason(for: "Coordinates must be inside the latest screenshot: 0 <= x < 4, 0 <= y < 3.", tool: "click"), .coordinatesOutside)
+        // A refusal found while preparing the target ends the observation: say what to call next.
+        let outside = try XCTUnwrap(ComputerAppArgumentRefusal.message(tool: "scroll", reason: .scrollOutside))
+        XCTAssertTrue(outside.contains("not visible in the window") && outside.contains("Call get_app_state before the next action."), outside)
+        XCTAssertFalse(try XCTUnwrap(ComputerAppArgumentRefusal.message(tool: "scroll", reason: .pages)).contains("get_app_state"))
+        // Binding refusals keep the fixed diagnostic.
+        XCTAssertNil(ComputerAppArgumentRefusal.message(for: .invalidRequest("This task has no permission for another application."), tool: "scroll"))
+        XCTAssertNil(ComputerAppArgumentRefusal.message(for: .observationRequired, tool: "scroll"))
+        for mode in [ComputerAppObservationMode.visual, .accessibleText] {
+            for definition in try ComputerAppBackend.toolDefinitions(observationMode: mode, bundleIdentifier: "com.apple.Safari") {
+                let schema = try XCTUnwrap(JSONSerialization.jsonObject(with: definition.inputSchemaJSON) as? [String: Any])
+                let properties = Set((schema["properties"] as? [String: Any] ?? [:]).keys)
+                let accepted = Set(try XCTUnwrap(ComputerAppArgumentRefusal.accepted[definition.name]).map(\.name))
+                if mode == .visual { XCTAssertEqual(properties, accepted, definition.name) }
+                else { XCTAssertTrue(properties.isSubset(of: accepted), definition.name) }
+            }
+        }
+    }
+
+    func testOwnerDiagnosticArgumentShapeRoundTripsAndRejectsOtherText() {
+        let value = ComputerAppOwnerDiagnostic(stage: .argumentValidation, diagnostic: .invalidRequest,
+                                               arguments: "direction=down element_index=1000000123 pages=3")
+        XCTAssertEqual(ComputerAppOwnerDiagnostic(storageToken: value.storageToken), value)
+        XCTAssertEqual(value.storageToken, "argumentValidation.invalidRequest direction=down element_index=1000000123 pages=3")
+        for invalid in ["argumentValidation.invalidRequest ", "argumentValidation.invalidRequest a\"b",
+                        "argumentValidation.invalidRequest a\nb", "argumentValidation.invalidRequest " + String(repeating: "a", count: 257)] {
+            XCTAssertNil(ComputerAppOwnerDiagnostic(storageToken: invalid), invalid)
+        }
+        XCTAssertNil(ComputerAppOwnerDiagnostic(stage: .argumentValidation, diagnostic: .invalidRequest, arguments: "a\"b").arguments)
+        XCTAssertNil(ComputerAppOwnerDiagnostic(stage: .nativeExecution, diagnostic: .nativeFailure)
+            .recordingArguments(["pages": 3]).arguments, "Only argument refusals record arguments")
     }
 
     private let app = "com.example.ComputerFixture"
@@ -1733,6 +1855,34 @@ final class ComputerAppBrowserTests: XCTestCase {
         XCTAssertTrue(missing.contains("No action was performed"))
     }
 
+    func testCommandKeyHintReachesTheModelThroughTheBrowserPageView() throws {
+        let hint = try XCTUnwrap(OpenComputerAppNativeSession.commandKeyHint(
+            .init(name: "press_key", argumentsJSON: Data(#"{"key":"ctrl+w"}"#.utf8))))
+        let page = (0..<600).map { "\t\t\t\(1_000_000_010 + $0) link Result number \($0) with a long enough title , URL: https://example.test/r\($0)" }
+        let raw = (["App=com.google.Chrome (pid 101)",
+                    "[LLMmini action: dispatched press_key; key=\"ctrl+w\"; keyboard input, no AX element target. Verify the fresh application state below.]",
+                    "1000000000 AXWindow Results",
+                    "\t1000000003 AXScrollArea",
+                    "\t\t1000000004 HTML content Results , URL: https://example.test/results"] + page
+                   + ["\t\t1000000900 AXGroup sibling after the page",
+                      "The focused UI element is 1000000004.",
+                      "[No visible application change was observed; the intended effect is not confirmed.]",
+                      hint]).joined(separator: "\n")
+        XCTAssertGreaterThan(raw.utf8.count, ComputerAppBrowserPage.maximumBytes)
+        let compact = try XCTUnwrap(ComputerAppBrowserPage.compact(raw))
+        XCTAssertTrue(compact.contains(hint), "the hint precedes the bounded page content")
+        XCTAssertTrue(compact.contains(ComputerAppBrowserPage.continuedNotice))
+        XCTAssertFalse(compact.contains("sibling after the page"))
+        XCTAssertLessThanOrEqual(compact.utf8.count, ComputerAppBrowserPage.maximumBytes + 1_024)
+        let short = ComputerAppLiveResultScope.shortObservation(.init(text: compact, images: [], isError: false))
+        XCTAssertTrue(short.contains(hint), short)
+        // Without the hint the page view is unchanged.
+        let without = raw.replacingOccurrences(of: "\n" + hint, with: "")
+        let plain = try XCTUnwrap(ComputerAppBrowserPage.compact(without))
+        func head(_ text: String) -> [String] { Array(text.components(separatedBy: "\n").prefix { !$0.hasPrefix("1000000010 ") }) }
+        XCTAssertEqual(head(plain), head(compact).filter { $0 != hint })
+    }
+
     func testOpenURLIsOfferedOnlyToBrowsersAndAcceptsOnlyWebAddresses() throws {
         XCTAssertFalse(try ComputerAppBackend.toolDefinitions(bundleIdentifier: "com.apple.TextEdit")
             .contains { $0.name == ComputerAppBrowserPolicy.openURLToolName })
@@ -2089,6 +2239,54 @@ final class ComputerAppOwnedTargetTests: XCTestCase {
         await backend.stopAndWait()
     }
 
+    func testUnchangedControlLetterNamesTheCommandShortcutWithoutRemapping() async throws {
+        let hint = "[On macOS, Command shortcuts use Cmd, not Ctrl: for the Command shortcut press key=\"cmd+w\".]"
+        let access = AppOwnedAXFixture(), backend = try backend(access)
+        _ = try await backend.execute(request("get_app_state"))
+        let result = try await backend.execute(request("press_key", ["key": "ctrl+w"]))
+        XCTAssertTrue(result.text.contains("dispatched press_key; key=\"ctrl+w\""), result.text)
+        XCTAssertTrue(result.text.contains("No visible application change was observed"), result.text)
+        XCTAssertTrue(result.text.contains(hint), result.text)
+        XCTAssertTrue(ComputerAppLiveResultScope.shortObservation(result).contains(hint))
+        for key in ["Return", "cmd+w", "ctrl+alt+w", "ctrl+1", "ctrl+Tab"] {
+            let other = try await backend.execute(request("press_key", ["key": key]))
+            XCTAssertFalse(other.text.contains("Command shortcuts use Cmd"), key)
+        }
+        await backend.stopAndWait()
+
+        func commandHint(_ key: String) -> String? {
+            OpenComputerAppNativeSession.commandKeyHint(.init(name: "press_key", argumentsJSON: Data(#"{"key":"\#(key)"}"#.utf8)))
+        }
+        XCTAssertEqual(commandHint("Control+Shift+Q"), "[On macOS, Command shortcuts use Cmd, not Ctrl: for the Command shortcut press key=\"cmd+shift+q\".]")
+        XCTAssertNotNil(commandHint("ctrl+q"))
+        XCTAssertNil(commandHint("cmd+ctrl+q")); XCTAssertNil(commandHint("shift+q")); XCTAssertNil(commandHint("q"))
+        XCTAssertNil(OpenComputerAppNativeSession.commandKeyHint(.init(name: "type_text", argumentsJSON: Data(#"{"key":"ctrl+w"}"#.utf8))))
+    }
+
+    func testChangedApplicationAfterControlLetterGetsNoCommandHint() async throws {
+        let access = AppOwnedAXFixture(), indexes = ComputerAppTargetIndexes(), process = process
+        let worker = OpenComputerAppWorker(processIdentity: { _ in process }, makeSession: {
+            OpenComputerAppNativeSession(access: access, indexes: indexes, environment: [:], nativeOverride: { request, _ in
+                // Control-A in a text field moves the caret; the field reports the change.
+                if request.name == "press_key" { access.storage.withLock { $0.nodes[2]?.facts.value = "edited" } }
+                return .init(text: "App=\(process.bundleIdentifier) (pid \(process.processID))", images: [], isError: false)
+            })
+        })
+        let backend = try ComputerAppBackend(allowedBundleIdentifier: process.bundleIdentifier, worker: worker,
+            observationMode: .accessibleText, permissionState: { .init(screenCapture: true, accessibility: true) })
+        _ = try await backend.execute(request("get_app_state"))
+        let result = try await backend.execute(request("press_key", ["key": "ctrl+a"]))
+        XCTAssertTrue(result.text.contains("The application observation changed"), result.text)
+        XCTAssertFalse(result.text.contains("Command shortcuts use Cmd"), result.text)
+        await backend.stopAndWait()
+    }
+
+    func testPressKeyUsageNamesCloseAndQuitShortcuts() throws {
+        let definitions = try ComputerAppBackend.toolDefinitions(observationMode: .accessibleText)
+        let pressKey = try XCTUnwrap(definitions.first { $0.name == "press_key" })
+        XCTAssertTrue(pressKey.description.contains("Cmd+W closes the window or tab; Cmd+Q quits the application."))
+    }
+
     func testCalculatorSequenceUsesFreshIndexesAndReportsExactRecreatedTargets() async throws {
         let access = AppOwnedAXFixture(); access.useCalculator()
         let backend = try backend(access)
@@ -2221,6 +2419,44 @@ final class ComputerAppOwnedTargetTests: XCTestCase {
         let state = try await backend.execute(request("get_app_state")), target = try index("button.noop", in: state)
         _ = try await backend.execute(request("scroll", ["element_index": target, "direction": "down", "pages": 1]))
         XCTAssertEqual(access.storage.withLock { $0.actions }, 1)
+        await backend.stopAndWait()
+    }
+
+    func testScrollOfSeveralPagesScrollsOnePageSaysSoAndArgumentRefusalsKeepTheObservation() async throws {
+        let access = AppOwnedAXFixture(), backend = try backend(access)
+        access.storage.withLock { $0.nodes[3]?.facts.actions = [] }
+        let state = try await backend.execute(request("get_app_state")), target = try index("button.noop", in: state)
+        // One whole page per call; "Down" is down. The result says what happened.
+        let several = try await backend.execute(request("scroll", ["element_index": target, "direction": " Down", "pages": 3]))
+        XCTAssertEqual(access.storage.withLock { $0.actions }, 1)
+        let lines = several.text.components(separatedBy: "\n")
+        XCTAssertTrue(process.matchesNativeHeader(several.text))
+        XCTAssertEqual(lines.dropFirst().first, "[LLMmini: scroll does one page per call. pages=3 was requested and one page was scrolled; call scroll again for the next page.]")
+        XCTAssertTrue(several.text.contains("performed scroll down"), several.text)
+        // pages = 1 is unchanged and carries no note.
+        var current = try index("button.noop", in: several)
+        let one = try await backend.execute(request("scroll", ["element_index": current, "direction": "down", "pages": 1]))
+        XCTAssertEqual(access.storage.withLock { $0.actions }, 2)
+        XCTAssertFalse(one.text.contains("one page per call"), one.text)
+        current = try index("button.noop", in: one)
+        // A request that cannot be mapped is refused before the worker, so the
+        // observation stays current and the corrected call needs no new read.
+        for (fields, reason) in [
+            (["element_index": current, "direction": "down", "pages": 0.5] as [String: Any], ComputerAppArgumentRefusal.Reason.pages),
+            (["element_index": current, "direction": "down", "pages": -1], .pages),
+            (["element_index": current, "direction": "down", "pages": 11], .pages),
+            (["element_index": current, "direction": "downward"], .direction),
+        ] {
+            do { _ = try await backend.execute(request("scroll", fields)); XCTFail("Expected refusal for \(fields)") }
+            catch let error as ComputerAppBackendError {
+                XCTAssertEqual(error, .invalidRequest(reason.text))
+                XCTAssertEqual(error.ownerDiagnostic.stage, .argumentValidation)
+            }
+        }
+        XCTAssertEqual(access.storage.withLock { $0.actions }, 2)
+        let corrected = try await backend.execute(request("scroll", ["element_index": current, "direction": "up"]))
+        XCTAssertTrue(corrected.text.contains("performed scroll up"), corrected.text)
+        XCTAssertEqual(access.storage.withLock { $0.actions }, 3)
         await backend.stopAndWait()
     }
 

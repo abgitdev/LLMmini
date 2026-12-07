@@ -295,6 +295,14 @@ final class SubagentRuntimeTests: XCTestCase {
             qwen.presenceContextSize,
             GenerationPolicy.finalizationMaxTokens
         )
+        for architecture in ["qwen4_moe", "qwen4_moe_text"] {
+            let qwen4 = IsolatedSubagentFinalizationPolicy.mlxParameters(
+                configured: configured, architecture: architecture, finalizing: true)
+            XCTAssertEqual([qwen4.temperature, qwen4.topP, qwen4.minP, qwen4.presencePenalty], [0.7, 0.8, 0, 1.5])
+            XCTAssertEqual(qwen4.topK, 20)
+        }
+        XCTAssertEqual(IsolatedSubagentFinalizationPolicy.mlxParameters(
+            configured: configured, architecture: "qwen4_exp", finalizing: true).temperature, 0.8)
         XCTAssertTrue(IsolatedSubagentFinalizationPolicy.thinkingEnabled(
             configured: true,
             finalizing: false

@@ -391,7 +391,7 @@ struct GenerationMetricsView: View {
                     if let position = pass.cacheBreakAtToken {
                         row("cache break at", value: String(localized: "token \(position)"))
                     }
-                    if pass.backend == "MLX · MTP" {
+                    if pass.backend == "MLX · MTP" || pass.mtpStatus == .ready && (pass.draftedTokens ?? 0) > 0 {
                         RuntimeDetailsNote(text: Text("MTP active"))
                         if pass.mtpStatus == .memoryBudget {
                             RuntimeDetailsNote(text: Text("Speculative decoding paused for memory."))

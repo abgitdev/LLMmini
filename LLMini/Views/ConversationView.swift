@@ -1087,11 +1087,15 @@ struct ConversationView: View {
             : Self.lastMeasuredContextTokens(thread: thread, engine: engine) ?? 0
         return ContextMeterPresentation(usedTokens: used,
             contextLimit: isComposerModelLoaded
-                ? engine.loadedContextWindowTokens.map { LLMEngine.cappedContext($0, cap: thread.contextCapTokens) } : nil)
+                ? engine.loadedContextWindowTokens.map { LLMEngine.cappedContext($0, cap: thread.contextCapTokens) } : nil,
+            leavesOutEarlierReasoning: !thread.agentMode && thread.thinkingEnabled
+                && engine.chatDropsEarlierThoughts(thinkingEnabled: true))
     }
 
     /// The size the conversation's last measured pass left: its prompt and
-    /// what it generated, from the measurements saved with the last run.
+    /// what it generated, from the measurements saved with the last run. A
+    /// Chat reply's thought leaves it when the loaded model's next request
+    /// leaves the thought out, as on the live meter.
     static func lastMeasuredContextTokens(thread: ChatThread, engine: LLMEngine) -> Int? {
         guard !thread.messages.isEmpty,
               let record = thread.runRecords.filter({ $0.parentRunIdentifier == nil })
@@ -1100,7 +1104,10 @@ struct ConversationView: View {
                   metricsOnly: true, owner: thread.runtimeDescriptor.identity.threadID).1?
                 .passes.last(where: { ($0.promptTokens ?? -1) >= 0 }) else { return nil }
         let (total, overflow) = max(0, pass.promptTokens ?? 0).addingReportingOverflow(max(0, pass.generationTokens ?? 0))
-        return overflow ? Int.max : (total > 0 ? total : nil)
+        guard !overflow else { return Int.max }
+        let carried = !thread.agentMode && engine.chatDropsEarlierThoughts(thinkingEnabled: thread.thinkingEnabled)
+            ? ContextMeterPresentation.carriedTokenCount(completed: total, reasoningTokens: pass.reasoningTokens) : total
+        return carried > 0 ? carried : nil
     }
     private var composerModel: DiscoveredModel? {
         modelRouting == nil ? modelLibrary.selectedModel : modelRouting?.presentationModel(for: thread, library: modelLibrary)
@@ -1166,10 +1173,10 @@ struct ConversationView: View {
     private var currentTurnAssistant: StoredMessage? { transcript.assistant }
     /// The same reading for the feed's live thought and the call being written.
     /// Like the run line it asks for the pass of the moment: the reply's row
-    /// is on screen before its first pass begins and stays across passes.
+    /// is on screen before its first pass begins and stays across passes. A
+    /// plain Chat reply reads it too: its thought's clock is the pass's own.
     private var feedStreamActivity: (@MainActor @Sendable () -> GenerationTokenProgress.Snapshot?)? {
-        guard hasStructuredRun else { return nil }
-        return AgentRunLineStream(engine: engine, threadID: thread.id).snapshot
+        AgentRunLineStream(engine: engine, threadID: thread.id).snapshot
     }
     private var liveStreamActivityProvider: (@MainActor () -> GenerationTokenProgress.Snapshot?)? {
         guard hasStructuredRun else { return nil }

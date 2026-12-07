@@ -22,7 +22,9 @@
     "N11: use vendored mlx-swift 0.33.0/core 0.32.4; retain local package/syntax configuration and every existing Agent/cache/MTP extension.",
     "N17: preserve media-bearing Agent prefixes on compatible Qwen VLMs with prepared-tensor SHA-256 identities, exact recurrent snapshots and boundary-specific M-RoPE state. Backport selected changes from mlx-swift-lm 3.33.0 (ca661dc6885f8603e911746838b60d312439a368).",
     "N17 review 1: confirm Qwen2/Qwen2.5 VLM cache dtype with image prefill and decode tests and restore the app-owned closing note for Qwen reasoning budgets.",
-    "Remove the products and targets the app never links (MLXHuggingFace, its MLXHuggingFaceMacros macro, BenchmarkHelpers, IntegrationTestHelpers), their sources, the upstream IntegrationTesting Xcode project that imported them, and the swift-syntax dependency that only the macro needed. The retained originalSHA256 for Package.swift is the upstream file."
+    "Remove the products and targets the app never links (MLXHuggingFace, its MLXHuggingFaceMacros macro, BenchmarkHelpers, IntegrationTestHelpers), their sources, the upstream IntegrationTesting Xcode project that imported them, and the swift-syntax dependency that only the macro needed. The retained originalSHA256 for Package.swift is the upstream file.",
+    "Qwen4 MoE (qwen4_moe, qwen4_moe_text; qwen4_exp on the same backbone) ported from upstream pull request #870 at f0472b6558b7929ccdb427f7a3b4c81401d774d5, not yet merged upstream: the shared Qwen4Exp backbone (QSA sparse attention, hyper-connections, n-gram PLE), its fused decode and sparse prefill Metal kernels, the text model, the Qwen4 MoE VLM on the retained Qwen3-VL vision tower, and the FP8, per-expert, shared n-gram scale and separate block-inject checkpoint layouts; with upstream main d8d2de2 helpers CompiledTrace, fused quantized projections, the fused router top-k and compiled swiGLU, trimmed to what Qwen4 uses. Adapted to the retained 65be34c API: windowed prepare, non-throwing newCache (maxKVSize is not applied: the indexer needs every key) and sanitize (a checkpoint error is thrown by the following parameter update), plain weight dictionaries instead of ModelCheckpoint, ArraysCache for the PLE layer, an InferencePreparingModel hook in loadWeights for the fused projections, Qwen4ExpIndexerKeyCache in the validated prompt-cache class table, model-type tool-call inference, a qwen4_moe processor override that tolerates a missing processor_class, and an opt-in GELU approximation for the Qwen3-VL vision MLP; Qwen3-VL and every existing model keep their behaviour. GatedDelta takes the PR's hasFastGatedDelta split; SwitchGLU gains minimumSortedRoutes and sortedExpertOutputs with its 64-route default unchanged. Kept for a later drafter port: the hyper-connection streams output, Qwen4ExpMTPTarget, the separate block inject and mtp_num_hidden_layers. Left out: the MTP drafter (Qwen4ExpMTP, Qwen4MoEMTP, Qwen4ExpMTPPredictor, the target verify checkpoint, prefillStreams, drafter registration; checkpoints' mtp tensors are dropped), the per-layer quantization remapping of ModelCheckpoint, on-demand vision loading, prepared-input splitting, reasoning and chat-convention properties, KVCacheStart, and the upstream KVCache speculative-checkpoint delta.",
+    "Qwen4 n-gram (PLE) tables read in place: a local design, not from upstream (upstream PR #708's file-backed MLX embedding was not taken: it copies misaligned tensors to a temporary file and current MLX wires such buffers under a wired limit). With Qwen4ExpRuntime.ngramTableStorage (task-local, default .disk; .memory keeps the PR behaviour), loadWeights hands the safetensors files to CheckpointFileReadingModel models before reading weights; Qwen4 reads the tables' offsets, shapes and dtypes from the headers, drops the table tensors in sanitize, removes the tables from the parameter tree, and each forward reads its rows with pread into small arrays dequantized as QuantizedEmbedding does (bit-identical; per-head and row-shard layouts, affine-quantized or float rows; FP8 tables or a shared table scale stay in memory). DiskBackedParametersModel reports the bytes kept on disk and read failures, which also fail the next Qwen4 prepare. LLMModel's default prepare is available as prepareInChunks (as in PR #870)."
   ],
   "originalSHA256": {
     ".github/ISSUE_TEMPLATE/bug_report.md": "1e91e4d49e31df3d81d2f6d68ba30b68eb2e0784d41f61072065341c51882152",
@@ -851,6 +853,26 @@
     "f0d6150:Libraries/MLXLMCommon/Tool/Value.swift": "24e90b29ec15b16ac8b06bf50d410de1b62b7d825ee18ef92496e6d9dbf7205b",
     "f0d6150:Tests/MLXLMTests/ToolCallIdTests.swift": "5de5e632924f92c4a9410b66a89c06e4bf2d8e65101b429359a422b29df55569",
     "37424a5:Tests/MLXLMTests/Qwen25VLContinuationTests.swift": "b80610877d849738427c9e982d6b0919b2a3c768803f039969e7fe38a975f314",
-    "ca661dc:Tests/MLXLMTests/Qwen3VLContinuationTests.swift": "a48c661d81939e4b25529a3573ee2f4a8d1b2a9c0904f9c33317e862f0f66822"
+    "ca661dc:Tests/MLXLMTests/Qwen3VLContinuationTests.swift": "a48c661d81939e4b25529a3573ee2f4a8d1b2a9c0904f9c33317e862f0f66822",
+    "f0472b6:Libraries/MLXLMCommon/Models/Qwen4Exp.swift": "919935be1d39718c32e634336243a2d54ccec7fd6a40ddd54c631f0eaa3d7565",
+    "f0472b6:Libraries/MLXLMCommon/Models/Qwen4ExpSparseAttention.swift": "d39b9af09b31acc4c0df12b72fdcda0de1a990311705821eac0f109808c47cca",
+    "f0472b6:Libraries/MLXLMCommon/Models/Qwen4ExpKernels.swift": "d3fc58ec22973d3c9923cdccebe45fb350aff012869bcf30462c9b919e2acda4",
+    "f0472b6:Libraries/MLXLLM/Models/Qwen4Exp.swift": "f227fa35258821b2570c64cf1d14f23cb798f4a831c64f71c1ad495c1cc77cfc",
+    "f0472b6:Libraries/MLXVLM/Models/Qwen4MoE.swift": "a8df0569b9f78797aa9708b17dc2cda030f5031115abf4beb8839a1266c81c7e",
+    "f0472b6:Libraries/MLXLMCommon/GatedDelta.swift": "308872814ebd46ebe17e74d29ad59ac18708a2c6aed0a02fbff6e589372df380",
+    "f0472b6:Libraries/MLXLMCommon/SwitchLayers.swift": "e473801a2949d84f7f1ec42de729f1e34abf5dc1daad92add83a46e54914c6db",
+    "f0472b6:Libraries/MLXLLM/LLMModelFactory.swift": "8514f9a741b8c102a2fbb09bf1e0265f47b297febd7c9ae151d76540ba85d2d6",
+    "f0472b6:Libraries/MLXVLM/VLMModelFactory.swift": "6ec6cc43a2f276ee2b4fea5a5c9a7ce9389a9aaafed714ccf7a862e22669d291",
+    "f0472b6:Tests/MLXLMTests/Qwen4MoETests.swift": "bd4ff30ae44f7a514cf30a3578223eca49d84aa78c4e9523365ee2b5049c1a45",
+    "f0472b6:Tests/MLXLMTests/Qwen4MoEReferenceValues.swift": "9277fceb06839c9e1d4feed297ca3bcaf5a2c27cc25d015d5854219347af0033",
+    "f0472b6:Tests/MLXLMTests/Qwen4ExpTests.swift": "47b083b92bdc8cf73f83b3e61705886bc2e14fbf60565c4645cfa5d1e3af8ca9",
+    "f0472b6:Tests/MLXLMTests/Qwen4ExpReferenceValues.swift": "e9eecd1a6deaa11bca5c9ef60deeb6b071910f2fb56137a18e85c9af376635d3",
+    "f0472b6:tools/qwen4-moe-reference.py": "2b8aad98fdc9c0c270d1a1c8007f0abf49f3ddbab76e07c847a9e894d17be315",
+    "f0472b6:tools/qwen4-exp-reference.py": "c908ddcb9f7a56c42b6bd874f2a5b333b77598d3b9f542188d7662fd41c6b19b",
+    "d8d2de2:Libraries/MLXLMCommon/CompiledTrace.swift": "547183db797c58f86dee3c8ee9c639dfdc8492d08a624584fa58b5cea80429b3",
+    "d8d2de2:Libraries/MLXLMCommon/FusedQuantizedLinear.swift": "50d637828f919f0cec973b3998c1328c6a2c1f5dea290fcee138a3588a540a86",
+    "d8d2de2:Libraries/MLXLMCommon/MoERouterTopK.swift": "2aa762ca5bc04c34a2fe835732757eb87645e185da332e329a7e7badd22aca0c",
+    "d8d2de2:Libraries/MLXLMCommon/SwiGLU.swift": "b60ddefede53539243e2894fa317487c4969b3c3c80b4231557d0dbe5b5063af",
+    "d8d2de2:Tests/MLXLMTests/MatmulPrecision.swift": "422c04379e5b70b56a7c82cff9284ea3655258c3135487898216278af6e19c30"
   }
 }

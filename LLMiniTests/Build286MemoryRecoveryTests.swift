@@ -1541,3 +1541,171 @@ extension Build286MemoryRecoveryTests {
         }
     }
 }
+
+// MARK: - Qwen4 keeps an unquantized KV cache
+
+extension Build286MemoryRecoveryTests {
+    @MainActor
+    private func installMetadata(_ engine: LLMEngine, architecture: String) {
+        engine._installLoadedMetadataForTesting(DiscoveredModel(name: "Fixture", inspection: .init(
+            canonicalURL: URL(fileURLWithPath: "/fixture/\(architecture)"),
+            format: .mlxSafetensors, architecture: architecture, kind: .llm,
+            capabilities: .init(toolCalling: .declared), weightLayout: .single("model.safetensors"),
+            sizeBytes: 1, incompatibilities: [], preOpensThinking: false,
+            directEntryCount: 1, isModelPackage: true
+        )), tokensPerSecond: 1)
+    }
+
+    /// The pressure that converts another model's live cache to 8 bits leaves
+    /// Qwen4's alone; neither a saved 8-bit adaptation nor an explicit 8-bit
+    /// request reaches its cache.
+    @MainActor
+    func testQwen4AgentPassKeepsItsCacheUnquantizedUnderPressureThatConvertsOtherModels() async throws {
+        try await withDeterministicMemory(simulateBackoff: true) { [self] in
+            let pressure = NativeMLXMemoryPlanner.Snapshot(physicalBytes: 104_000_000,
+                usedPhysicalBytes: 0, allocatorActiveBytes: 0, allocatorCacheBytes: 0, reserveBytes: 0,
+                recommendedWorkingSetBytes: 104_000_000, processFootprintBytes: 0, pressure: .normal)
+            let prompt = Array(1...24)
+            try await MLXAgentMemoryRecovery.$snapshotForTesting.withValue(pressure) {
+                try await MLXPromptCheckpointPolicy.$budgetForTesting.withValue(1_024) {
+                    for architecture in ["qwen3_5", "qwen4_moe_text", "qwen4_exp"] {
+                        let keepsFloating = architecture != "qwen3_5"
+                        for bits in [nil, 8] as [Int?] {
+                            let (engine, tape) = fixture()
+                            installMetadata(engine, architecture: architecture)
+                            engine.configureAgentEffectiveKVBits(8)
+                            XCTAssertEqual(engine.agentEffectiveKVBits, keepsFloating ? nil : 8, architecture)
+                            do {
+                                let generated = try await pass(prompt, engine: engine, parameters: GenerateParameters(
+                                    maxTokens: 3, kvBits: bits, temperature: 0, prefillStepSize: 4))
+                                XCTAssertEqual(generated, expectedTokens(prompt), architecture)
+                                let quantized = tape.snapshot().contains { $0.quantized }
+                                XCTAssertEqual(quantized, !keepsFloating, "\(architecture) bits \(String(describing: bits))")
+                                if keepsFloating { XCTAssertNil(engine.agentEffectiveKVBits, architecture) }
+                                await engine.unload()
+                            } catch { await engine.unload(); throw error }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A state measured on a 32 GB Mac when the app converted Qwen4's cache: 11K
+    /// cached tokens, footprint 21.65 GB, Metal working set 26.8 GB, KV
+    /// setting off. Qwen4 now keeps full 512-token pieces and its cache.
+    private static let qwen4Sparse = NativeMLXMemoryPlanner.SparseAttention(
+        tokenBudget: 2_048, compressRatio: 4, indexerHeads: 4)
+
+    private func qwen4Cache(keys: Int, layers: Int = 10, headDimension: Int = 256) -> [KVCache] {
+        (0..<layers).map { _ in
+            let attention = KVCacheSimple()
+            attention.state = [MLXArray.zeros([1, 2, keys, headDimension], dtype: .bfloat16),
+                               MLXArray.zeros([1, 2, keys, headDimension], dtype: .bfloat16)]
+            return CacheList(attention, MambaCache())
+        }
+    }
+
+    private func measuredSnapshot(keys: Int, headroomShift: Int64 = 0) -> NativeMLXMemoryPlanner.Snapshot {
+        // About 24 KB of cache per token beyond the measured 11K.
+        let grown = UInt64(max(0, keys - 11_264)) * 24_000
+        let physical: UInt64 = 32 * 1_024 * 1_024 * 1_024
+        var snapshot = NativeMLXMemoryPlanner.Snapshot(physicalBytes: physical,
+            usedPhysicalBytes: physical - 8_200_000_000 + grown,
+            allocatorActiveBytes: 21_140_000_000 + grown, allocatorCacheBytes: 0, reserveBytes: 0,
+            recommendedWorkingSetBytes: UInt64(Int64(26_800_000_000) + headroomShift),
+            processFootprintBytes: 21_650_000_000 + grown, pressure: .normal)
+        snapshot.runtimeReserveBytes = NativeMLXRuntimeTelemetry.runtimeWorkspaceReserveBytes
+        snapshot.swapUsedBytes = 290_000_000
+        return snapshot
+    }
+
+    private func qwen4Recovery(model: any LanguageModel, sparse: NativeMLXMemoryPlanner.SparseAttention?) -> MLXAgentMemoryRecovery {
+        MLXAgentMemoryRecovery(parameters: GenerateParameters(temperature: 0, prefillStepSize: 512),
+            supportsQuantization: LLMEngine.recoveryMayQuantizeKVCache(model, architecture: "qwen4_moe"),
+            fallbackBytesPerToken: 24_000, fallbackFixedBytes: 0,
+            attentionHeads: 16, sparseAttention: sparse, reserveBytes: 0, diagnostics: nil)
+    }
+
+    func testQwen4RecoveryAtAMeasured32GBStateKeepsFull512PiecesAndItsCache() throws {
+        let model = RecoveryFixtureModel(tape: RecoveryFixtureTape())
+        XCTAssertTrue(LLMEngine.recoveryMayQuantizeKVCache(model, architecture: "qwen3_5"))
+        for architecture in ["qwen4_moe", "qwen4_moe_text", "qwen4_exp", "QWEN4_MOE"] {
+            XCTAssertFalse(LLMEngine.recoveryMayQuantizeKVCache(model, architecture: architecture), architecture)
+        }
+        for keys in [11_264, 10_240, 30_720, 61_440] {
+            var cache = qwen4Cache(keys: keys)
+            let live = QwenContinuationBox(sessionID: UUID(), cache: cache, promptTokens: [1], fingerprint: fingerprint)
+            let recovery = qwen4Recovery(model: model, sparse: Self.qwen4Sparse)
+            let admitted = try MLXAgentMemoryRecovery.$snapshotForTesting.withValue(measuredSnapshot(keys: keys)) {
+                try recovery.prepare(cache: &cache, live: live, maximumTokens: 512)
+            }
+            XCTAssertEqual(admitted, 512, "\(keys) keys")
+            XCTAssertNil(recovery.effectiveBits, "\(keys) keys")
+            XCTAssertTrue(cache.allSatisfy { list in
+                MLXPromptCheckpointPolicy.children(of: list as! CacheList).first.map { type(of: $0) == KVCacheSimple.self } == true
+            }, "\(keys) keys")
+        }
+    }
+
+    /// Real shortages still shrink the piece or refuse it, and a model without
+    /// sparse attention keeps the dense estimate: at 60K keys on the same Mac
+    /// its 512-token piece does not fit.
+    func testQwen4RecoveryStillShrinksOrRefusesWhenMemoryDoesNotAllowAndDenseModelsKeepTheirEstimate() throws {
+        let model = RecoveryFixtureModel(tape: RecoveryFixtureTape())
+        for keys in [10_240, 61_440] {
+            var cache = qwen4Cache(keys: keys)
+            let live = QwenContinuationBox(sessionID: UUID(), cache: cache, promptTokens: [1], fingerprint: fingerprint)
+            let recovery = qwen4Recovery(model: model, sparse: Self.qwen4Sparse)
+            // Metal's working set barely above what is already committed.
+            let tight = measuredSnapshot(keys: keys, headroomShift: -4_500_000_000)
+            let admitted = MLXAgentMemoryRecovery.$snapshotForTesting.withValue(tight) {
+                try? recovery.prepare(cache: &cache, live: live, maximumTokens: 512)
+            }
+            XCTAssertTrue(admitted == nil || admitted! < 512, "\(keys) keys: \(String(describing: admitted))")
+            XCTAssertNil(recovery.effectiveBits)
+        }
+        var cache = qwen4Cache(keys: 61_440)
+        let live = QwenContinuationBox(sessionID: UUID(), cache: cache, promptTokens: [1], fingerprint: fingerprint)
+        let dense = qwen4Recovery(model: model, sparse: nil)
+        let admitted = try MLXAgentMemoryRecovery.$snapshotForTesting.withValue(measuredSnapshot(keys: 61_440)) {
+            try dense.prepare(cache: &cache, live: live, maximumTokens: 512)
+        }
+        XCTAssertLessThan(admitted, 512)
+    }
+
+    /// The sparse charge follows the model's own kernel eligibility: a Qwen4-type
+    /// geometry its sparse prefill kernel does not run (96-wide heads) attends every
+    /// key densely with the selection as its mask, and its indexer still runs.
+    func testQwen4SparseChargeOnlyWhereTheSparseKernelRuns() throws {
+        let model = RecoveryFixtureModel(tape: RecoveryFixtureTape())
+        let sparse = try XCTUnwrap(Self.qwen4Sparse)
+        XCTAssertTrue(qwen4ExpRunsSparsePrefill(heads: 16, kvHeads: 2, dimensions: 256, dtype: .bfloat16))
+        XCTAssertFalse(qwen4ExpRunsSparsePrefill(heads: 16, kvHeads: 2, dimensions: 96, dtype: .bfloat16))
+        func attention(_ demand: NativeMLXMemoryPlanner.Demand) -> UInt64 {
+            demand.workspaceBytes - demand.workspaceCoveredByRuntimeReserveBytes
+        }
+        func dense(keys: Int, tokens: Int, dimension: Int) -> UInt64 {
+            NativeMLXMemoryPlanner.floatingAttentionWorkspaceBytes(heads: 16, keyTokens: keys, queryTokens: tokens,
+                headDimension: dimension, valueHeadDimension: dimension, kvHeads: 2, scalarBytes: 2)
+        }
+        for held in [10_240, 30_720, 61_440] {
+            let keys = held + 512
+            let indexer = sparse.indexerWorkspaceBytes(keyTokens: keys, queryTokens: 512)
+            XCTAssertGreaterThan(indexer, 0)
+            // Unsupported geometry: dense over every key, plus the indexer.
+            let narrow = qwen4Recovery(model: model, sparse: sparse)
+                .admissionDemandForTesting(cache: qwen4Cache(keys: held, layers: 1, headDimension: 96), tokens: 512)
+            XCTAssertEqual(attention(narrow), dense(keys: keys, tokens: 512, dimension: 96) + indexer, "\(held) keys")
+            // The measured geometry keeps the sparse charge.
+            let real = qwen4Recovery(model: model, sparse: sparse)
+                .admissionDemandForTesting(cache: qwen4Cache(keys: held, layers: 1), tokens: 512)
+            XCTAssertEqual(attention(real), dense(keys: 2_052, tokens: 512, dimension: 256) + indexer, "\(held) keys")
+            // A model without sparse attention keeps the dense estimate over every key.
+            let other = qwen4Recovery(model: model, sparse: nil)
+                .admissionDemandForTesting(cache: qwen4Cache(keys: held, layers: 1), tokens: 512)
+            XCTAssertEqual(attention(other), dense(keys: keys, tokens: 512, dimension: 256), "\(held) keys")
+            XCTAssertLessThan(attention(real), attention(other))
+        }
+    }
+}

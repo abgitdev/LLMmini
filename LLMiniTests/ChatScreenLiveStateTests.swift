@@ -214,6 +214,136 @@ final class ComposerContextAfterReplyTests: XCTestCase {
         await engine.unload()
     }
 
+    /// A made-up model whose template either keeps an earlier reply's thought in
+    /// the next request (Qwen4's default) or drops it (Qwen3.5). Four bytes are
+    /// one token. Returns the figure the composer shows after the first reply
+    /// and the size of the second request, counted by the same preflight.
+    @MainActor
+    private func meterAndNextRequest(gguf: Bool, keepsThought: Bool, thoughtBytes: Int, answerBytes: Int,
+                                     file: StaticString = #filePath, line: UInt = #line) async throws
+        -> (firstRequest: Int, shown: Int, nextRequest: Int, followUpTokens: Int, thoughtTokens: Int,
+            generated: Int, dropsThought: Bool) {
+        let workspace = TestFixtureDirectory.root.appendingPathComponent("LLMini-Composer-Thought-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let model = DiscoveredModel(name: "Composer thought", inspection: .init(
+            canonicalURL: workspace.appendingPathComponent("nonexistent-model"), format: gguf ? .gguf : .mlxSafetensors,
+            architecture: "qwen3_5", kind: .llm, capabilities: .init(thinkingControl: .declared),
+            weightLayout: .single("model.safetensors"), sizeBytes: 1, incompatibilities: [],
+            preOpensThinking: false, directEntryCount: 1, isModelPackage: true))
+        let store = try ChatStore(unavailableReason: "Composer thought fixture")
+        let thread = try store.createThread(mode: .local)
+        thread.thinkingEnabled = true
+        let engine = LLMEngine()
+        engine._installLoadedMetadataForTesting(model, tokensPerSecond: 1, simulatesLoadedContainer: true)
+        let tokens: @Sendable (String) -> Int = { ($0.utf8.count + 3) / 4 }
+        let sent: @Sendable (String, String) -> Int = { role, content in
+            guard role == "assistant", !keepsThought, let end = content.range(of: "</think>") else { return tokens(content) }
+            return tokens(String(content[end.upperBound...]))
+        }
+        let firstQuestion = "Plan a short walk around the old harbour.", followUp = "Thanks!"
+        final class Requests: @unchecked Sendable { var counts: [Int] = [] }
+        let requests = Requests()
+        let thought = String(String(repeating: "Weighing the route and the weather. ", count: thoughtBytes / 36 + 1).prefix(thoughtBytes))
+        let answer = String(String(repeating: "Start at the pier and follow the quay. ", count: answerBytes / 39 + 1).prefix(answerBytes))
+        let generated = tokens(thought) + tokens(answer) + 2
+        let markThought = { @Sendable in
+            await MainActor.run {
+                guard let recorder = engine.contextInspection, let pass = recorder.currentPassID else { return }
+                recorder.update(pass) { $0.reasoningTokens = tokens(thought) }
+            }
+        }
+        let chunks = ["<think>", thought, "</think>", answer]
+        if gguf {
+            engine._installGGUFTestingRuntime(preflight: { messages, _ in
+                let count = messages.reduce(0) { $0 + sent($1.role, $1.content) }
+                if messages.contains(where: { $0.content == firstQuestion }) { requests.counts.append(count) }
+                return count
+            }) { _, _, _, _ in
+                AsyncThrowingStream { continuation in
+                    let producer = Task {
+                        for chunk in chunks { continuation.yield(.chunk(chunk)) }
+                        await markThought()
+                        continuation.yield(.info(GGUFGenerationInfo(promptTokenCount: 0, generationTokenCount: generated,
+                            tokensPerSecond: 10, stopReason: .stop)))
+                        continuation.finish()
+                    }
+                    continuation.onTermination = { _ in producer.cancel() }
+                }
+            }
+        } else {
+            engine._installMLXFullHistoryTestingRuntime(preflight: { messages, _ in
+                let count = messages.reduce(0) { $0 + sent($1.role.rawValue, $1.content) }
+                if messages.contains(where: { $0.content == firstQuestion }) { requests.counts.append(count) }
+                return count
+            }) { _, _, _ in
+                AsyncThrowingStream { continuation in
+                    let producer = Task {
+                        for chunk in chunks { continuation.yield(.chunk(chunk)) }
+                        await markThought()
+                        continuation.yield(.info(GenerateCompletionInfo(promptTokenCount: 0, generationTokenCount: generated,
+                            promptTime: 0.01, generationTime: 0.01, stopReason: .stop)))
+                        continuation.finish()
+                    }
+                    continuation.onTermination = { _ in producer.cancel() }
+                }
+            }
+        }
+        let runtime = RuntimeCoordinator(engine: engine, runSupervisor: RunSupervisor())
+        runtime.chatAccess = store.persistence
+        let controller = ChatController(persistence: store.persistence)
+        func ask(_ prompt: String) async throws {
+            XCTAssertTrue(controller.send(prompt: prompt, images: [], videos: [], docs: [], thread: thread, runtime: runtime),
+                          file: file, line: line)
+            for _ in 0..<400 where controller.isActive(thread: thread) { try await Task.sleep(for: .milliseconds(25)) }
+            XCTAssertFalse(controller.isActive(thread: thread), file: file, line: line)
+        }
+        try await ask(firstQuestion)
+        let shown = thread.contextTokens
+        let drops = engine.chatDropsEarlierThoughts(thinkingEnabled: true)
+        try await ask(followUp)
+        await engine.unload()
+        XCTAssertEqual(requests.counts.count, 2, file: file, line: line)
+        return (requests.counts.first ?? 0, shown, requests.counts.last ?? 0, tokens(followUp), tokens(thought), generated, drops)
+    }
+
+    /// The figure between turns is the next request without its new message,
+    /// whether the template keeps the earlier thought or drops it. The shape of
+    /// the owner's Qwen4 turns: 87 + 849 generated (449 of it thought) → 960.
+    @MainActor
+    func testTheFigureBetweenTurnsIsTheNextRequestForAKeepAndADropTemplate() async throws {
+        for gguf in [false, true] {
+            for keepsThought in [true, false] {
+                let lane = (gguf ? "GGUF" : "MLX") + (keepsThought ? " keeps" : " drops")
+                let result = try await meterAndNextRequest(gguf: gguf, keepsThought: keepsThought,
+                                                           thoughtBytes: 1_796, answerBytes: 1_588)
+                XCTAssertEqual(result.dropsThought, !keepsThought, lane)
+                XCTAssertGreaterThanOrEqual(result.nextRequest, result.shown, "never above the next request: \(lane)")
+                XCTAssertLessThanOrEqual(result.nextRequest - result.shown, result.followUpTokens + 2,
+                                         "the next request is the figure plus the new message: \(lane)")
+                XCTAssertEqual(result.shown - result.firstRequest,
+                               keepsThought ? result.generated : result.generated - result.thoughtTokens, lane)
+            }
+        }
+    }
+
+    /// Automatic compaction reads this figure: a kept long thought counts at its
+    /// true size, so compaction comes in time; a dropped one does not bring it early.
+    @MainActor
+    func testCompactionSeesAKeptThoughtAndIgnoresADroppedOne() async throws {
+        for keepsThought in [true, false] {
+            let result = try await meterAndNextRequest(gguf: true, keepsThought: keepsThought,
+                                                       thoughtBytes: 48_000, answerBytes: 1_600)
+            let compacts = ContextCompactionPolicy.shouldCompact(usedTokens: result.shown, contextLimit: 16_384,
+                triggerRatio: ContextCompactionPolicy.defaultTriggerRatio, reservedOutputTokens: 4_096,
+                sourceMessageCount: ContextCompactionPolicy.minimumSourceMessages)
+            XCTAssertEqual(compacts, keepsThought, "shown \(result.shown), next request \(result.nextRequest)")
+            XCTAssertEqual(ContextCompactionPolicy.shouldCompact(usedTokens: result.nextRequest - result.followUpTokens,
+                contextLimit: 16_384, triggerRatio: ContextCompactionPolicy.defaultTriggerRatio, reservedOutputTokens: 4_096,
+                sourceMessageCount: ContextCompactionPolicy.minimumSourceMessages), compacts, "the same verdict as the true size")
+        }
+    }
+
     @MainActor func testPlainChatMLXReplies() async throws { try await assertTheComposerFollowsTwoReplies(gguf: false, agent: false) }
     @MainActor func testPlainChatGGUFReplies() async throws { try await assertTheComposerFollowsTwoReplies(gguf: true, agent: false) }
     @MainActor func testAgentGGUFReplies() async throws { try await assertTheComposerFollowsTwoReplies(gguf: true, agent: true) }

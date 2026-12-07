@@ -901,6 +901,14 @@ final class ContextInspectionRecorder: @unchecked Sendable {
         if changed { notifyChanged() }
     }
 
+    /// Ends the run clock's interval at `passID` when that pass holds it, so a
+    /// pass that precedes another in the same run (a chat compaction summary)
+    /// keeps only its own seconds and the following pass starts a new interval.
+    func finishWallInterval(_ timing: AgentPassTiming, passID: UUID?) {
+        guard let passID, lock.withLock({ wallClocks[passID] === timing.clock }) else { return }
+        recordWallTime(timing.advance(), passID: passID)
+    }
+
     func recordMemoryDecision(_ id: UUID, _ receipt: NativeMLXMemoryPlanner.DecisionReceipt) {
         let stages: Set<String> = ["admission", "prefill", "decode", "conversion", "recheck", "waiting", "resumed", "serialization", "reserveExhausted"]
         let actions: Set<String> = ["rechecked", "waiting", "reclaimed", "quantized", "checkpointSaved", "checkpointRetained"]
@@ -1473,6 +1481,8 @@ final class GenerationTokenProgress: @unchecked Sendable {
         var filePreview: StreamedFilePreview? = nil
         var isProcessingPrompt = false
         var toolStartedAt: TimeInterval? = nil
+        /// When the open thought's first token was written, on the system uptime clock.
+        var reasoningStartedAt: TimeInterval? = nil
         var toolGeneratedTokens = 0
         var toolGeneratedBytes = 0
         /// The call being written, when it is not a file write (that one has
@@ -1533,6 +1543,7 @@ final class GenerationTokenProgress: @unchecked Sendable {
     private var channel = Channel.unknown
     private var lastEventAt: TimeInterval?
     private var toolStartedAt: TimeInterval?
+    private var reasoningStartedAt: TimeInterval?
     private var toolStartTokenCount = 0
     private var toolGeneratedBytes = 0
     private var suffix = ""
@@ -1562,7 +1573,8 @@ final class GenerationTokenProgress: @unchecked Sendable {
     var decodedTextObserverForTesting: (@Sendable (String) -> Void)?
     #endif
     var snapshot: Snapshot {
-        let copy = lock.withLock { (channel, lastEventAt, targetEpoch, generated, toolStartedAt, toolStartTokenCount, toolGeneratedBytes) }
+        let copy = lock.withLock { (channel, lastEventAt, targetEpoch, generated, toolStartedAt, toolStartTokenCount, toolGeneratedBytes,
+                                    reasoningStartedAt) }
         let parsed = targets.snapshot(epoch: copy.2)
         let channel = parsed.channel ?? copy.0
         let target: String?
@@ -1570,7 +1582,7 @@ final class GenerationTokenProgress: @unchecked Sendable {
         let call: StreamedCallPreview?
         if case .tool = channel { call = targets.callSnapshot(epoch: copy.2) } else { call = nil }
         return Snapshot(channel: channel, lastEventAt: copy.1, target: target, generatedTokens: copy.3, writingTokens: min(copy.3, parsed.writingTokens),
-            filePreview: parsed.preview, toolStartedAt: copy.4,
+            filePreview: parsed.preview, toolStartedAt: copy.4, reasoningStartedAt: channel == .reasoning ? copy.7 : nil,
             toolGeneratedTokens: max(0, copy.3 - copy.5), toolGeneratedBytes: copy.6, call: call)
     }
 
@@ -1592,7 +1604,7 @@ final class GenerationTokenProgress: @unchecked Sendable {
     func finish() {
         lock.withLock {
             finished = true
-            toolStartedAt = nil; toolStartTokenCount = generated; toolGeneratedBytes = 0
+            toolStartedAt = nil; toolStartTokenCount = generated; toolGeneratedBytes = 0; reasoningStartedAt = nil
             suffix = ""; toolHeader = ""; outputHeader = ""; targetEpoch &+= 1; channel = .unknown
             targets.reset(epoch: targetEpoch)
         }
@@ -1655,6 +1667,12 @@ final class GenerationTokenProgress: @unchecked Sendable {
                     else if toolHeader.hasPrefix("assistant to="), name == "user" { channel = .answer }
                     else { channel = .tool(name) }
                 }
+            }
+            // A thought's clock starts at its first token, and again when the model opens another one.
+            if channel == .reasoning {
+                if reasoningStartedAt == nil { reasoningStartedAt = now }
+            } else {
+                reasoningStartedAt = nil
             }
             if case .tool = channel, let decoded {
                 toolGeneratedBytes += min(decoded.utf8.count, Int.max - toolGeneratedBytes)

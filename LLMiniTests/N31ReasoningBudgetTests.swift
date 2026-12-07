@@ -762,6 +762,71 @@ final class N31ReasoningBudgetTests: XCTestCase {
         XCTAssertFalse(tracker.readsReasoningText)
     }
 
+    /// A Chat tracker with the fixture ids of `budgetTracker`; `agent` builds an Agent pass's.
+    private func chatTracker(budget: Int?, agent: Bool = false, inspection: ContextInspectionPass? = nil) -> ReasoningBudgetTracker? {
+        let tracker = ReasoningBudgetPolicy.tracker(budget: budget, renderedSuffix: "<think>", isAgentPass: agent,
+            tags: { ([100], 101, false) }, encode: { text in text == ReasoningBudgetPolicy.closingNote ? [7] : [10] })
+        tracker?.recordLimit(budget: budget, inspection: inspection)
+        return tracker
+    }
+
+    /// The sample loop without a length cap: forced tokens replace the model's, which
+    /// continues with its own sequence (the forced close does not change what it would say).
+    private func run(_ tracker: ReasoningBudgetTracker, model: [Int]) -> [Int] {
+        var output: [Int] = [], next = 0
+        while next < model.count {
+            if let forced = tracker.nextForcedToken() {
+                output.append(forced); tracker.observe(forced); continue
+            }
+            output.append(model[next]); tracker.observe(model[next]); next += 1
+        }
+        return output
+    }
+
+    /// A Chat thought that keeps repeating one short span is closed as the limit closes
+    /// it, with the same note, and the reply goes on to its answer.
+    func testAChatThoughtThatKeepsRepeatingIsClosedAndTheAnswerFollows() throws {
+        let (recorder, pass) = inspection()
+        for budget in [nil, 16_384] as [Int?] {
+            let tracker = try XCTUnwrap(chatTracker(budget: budget, inspection: pass))
+            let progress = Array(1_000..<1_300)
+            let loop = Array(repeating: [20, 21, 22], count: 400).flatMap { $0 }
+            let output = run(tracker, model: progress + loop + [101] + Array(2_000..<2_050))
+            let close = try XCTUnwrap(output.firstIndex(of: 7), "closed with the limit's note")
+            XCTAssertEqual(Array(output[close..<close + 3]), [7, 101, 10])
+            let repeated = close - progress.count
+            XCTAssertGreaterThanOrEqual(repeated, AgentRepetitionStream.tokenShortPeriodCoverage)
+            XCTAssertLessThanOrEqual(repeated, AgentRepetitionStream.tokenShortPeriodCoverage + 64, "caught soon after the span repeats")
+            XCTAssertTrue(output.suffix(50).elementsEqual(2_000..<2_050), "the answer follows untouched")
+            XCTAssertTrue(tracker.didForceRepetition)
+            XCTAssertFalse(tracker.didForce, "the limit was not what closed it")
+            XCTAssertEqual(recorder.snapshot.passes.last?.reasoningEnd, .repetition)
+        }
+    }
+
+    /// A long thought that keeps making progress is never cut, even a very long one, and
+    /// repeating rows in the visible answer are not inspected at all.
+    func testALongProgressingThoughtAndARepeatingAnswerAreNeverCut() throws {
+        let tracker = try XCTUnwrap(chatTracker(budget: nil))
+        // 12,000 thought tokens, every span new; a repeated word here and there is progress.
+        let thought = (0..<12_000).map { $0 % 50 == 0 ? 5 : 10_000 + $0 }
+        let answer = Array(repeating: [30, 31, 32, 33], count: 2_000).flatMap { $0 }
+        let output = run(tracker, model: thought + [101] + answer)
+        XCTAssertEqual(output, thought + [101] + answer)
+        XCTAssertFalse(tracker.didForceRepetition)
+        XCTAssertEqual(tracker.end, .model)
+    }
+
+    /// Agent passes are unchanged: no tracker without a limit, and a limited one ignores
+    /// repetition (the Agent's own repetition stop ends the pass instead).
+    func testAnAgentThoughtKeepsItsOwnRepetitionStop() throws {
+        XCTAssertNil(chatTracker(budget: nil, agent: true))
+        let tracker = try XCTUnwrap(chatTracker(budget: 16_384, agent: true))
+        let loop = Array(repeating: [20, 21, 22], count: 400).flatMap { $0 }
+        XCTAssertEqual(run(tracker, model: loop), loop)
+        XCTAssertFalse(tracker.didForceRepetition)
+    }
+
     /// R7 (a): a Computer run without a project is not split, and its rows say so.
     func testAComputerRunWithoutAProjectIsNotShownASplitLimit() {
         let defaults = Self.defaults(limit: 4_096)
@@ -807,6 +872,19 @@ final class ThinkingOneMenuTests: XCTestCase {
         return AgentPassScope.$current.withValue(capture) {
             ReasoningBudgetPolicy.agentTokens(thinkingEnabled: true, level: level, provider: provider, defaults: defaults)
         }
+    }
+
+    /// High (16K) in a 16K or 8K window: the thought would end only when the
+    /// window does, with no answer. The Chat limit closes it while the reply
+    /// still has room to answer; a limit that fits, and no limit, are unchanged.
+    func testAChatThoughtLimitThatOutgrowsTheWindowStillLeavesRoomForTheAnswer() {
+        XCTAssertEqual(ReasoningBudgetPolicy.fittedChatTokens(16_384, outputLimit: 16_384 - 90), 16_384 - 90 - 1_024)
+        XCTAssertEqual(ReasoningBudgetPolicy.fittedChatTokens(16_384, outputLimit: 8_192 - 90), 8_192 - 90 - 1_024)
+        XCTAssertEqual(ReasoningBudgetPolicy.fittedChatTokens(8_192, outputLimit: 16_384 - 90), 8_192)
+        XCTAssertEqual(ReasoningBudgetPolicy.fittedChatTokens(2_048, outputLimit: 1_000), 500)
+        XCTAssertEqual(ReasoningBudgetPolicy.fittedChatTokens(2_048, outputLimit: 1), 1)
+        XCTAssertEqual(ReasoningBudgetPolicy.fittedChatTokens(4_096, outputLimit: nil), 4_096)
+        XCTAssertNil(ReasoningBudgetPolicy.fittedChatTokens(nil, outputLimit: 8_000), "No limit stays no limit")
     }
 
     func testEveryLevelIsOneThoughtInAnAgentStepAndAChatReply() {

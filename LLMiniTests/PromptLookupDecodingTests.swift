@@ -644,6 +644,8 @@ final class AgentMTPMemoryTests: XCTestCase {
         XCTAssertEqual(MTPPassStatus.gatingReason(enabled: false, visualInput: false), .disabled)
         XCTAssertEqual(MTPPassStatus.gatingReason(enabled: false, visualInput: true), .disabled)
         XCTAssertEqual(MTPPassStatus.gatingReason(enabled: true, visualInput: true), .visualInput)
+        XCTAssertEqual(MTPPassStatus.gatingReason(enabled: true, visualInput: false, architecture: "qwen4_moe"), .cacheOrState)
+        XCTAssertNil(MTPPassStatus.gatingReason(enabled: true, visualInput: false, architecture: "qwen3_5"))
     }
 
     func testPassReasonSurvivesMetricsAndEvidenceRoundTrip() throws {

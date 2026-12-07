@@ -102,6 +102,95 @@ final class ModelAvailabilityStatusTests: XCTestCase {
         XCTAssertEqual(ModelAvailabilityStatus(model: withAdapter), .downloadIncomplete)
     }
 
+    private func awaitedExplanation(_ architecture: String) -> String {
+        let family = "Qwen4"
+        return String(localized: "\(family) models need a newer MLX runtime than this version of LLMmini includes. Architecture \(architecture) will work after an LLMmini update that adds it.")
+    }
+
+    private func notBuiltInExplanation(_ architecture: String) -> String {
+        String(localized: "Architecture \(architecture) is not built into LLMmini. LLMmini does not run Python code shipped inside model folders.")
+    }
+
+    func testQwen4FamilyAwaitsAnMLXUpdateInsteadOfNotSupported() {
+        for architecture in ["qwen4_moe", "qwen4", "qwen4_moe_text", "qwen4_exp", "qwen4_something", "Qwen4_MoE"] {
+            let awaiting = model("Family-Fixture-30B-MLX-3bit", architecture: architecture,
+                                 incompatibilities: [.unsupportedArchitecture(architecture)])
+            let status = ModelAvailabilityStatus(model: awaiting)
+            XCTAssertEqual(status, .awaitsRuntimeUpdate(reason: awaitedExplanation(architecture)), architecture)
+            XCTAssertFalse(status.isLoadable)
+            XCTAssertEqual(status.chip, String(localized: "After MLX update"))
+            XCTAssertEqual(status.explanation, awaitedExplanation(architecture))
+            XCTAssertEqual(ModelUsagePresentation(model: awaiting).unavailableReason, awaitedExplanation(architecture))
+            XCTAssertFalse(awaiting.canLoadInChat)
+            for compact in [true, false] {
+                XCTAssertFalse(row(awaiting, compact: compact).showsMemoryFit, "No memory bar or Load anyway verdict")
+                let selected = ModelPickerRow(model: awaiting, isSelected: true, compact: compact, isUnavailable: false,
+                                              select: {}, load: { XCTFail("An awaiting model cannot load") })
+                XCTAssertNil(selected.selectedLoadAction)
+            }
+        }
+    }
+
+    func testUnrelatedArchitecturesAndNearMissesStayNotSupported() {
+        for architecture in ["k2_horizon_mova", "qwen40", "qwen3_5", "xqwen4_moe"] {
+            let other = model("Other-Fixture-9B", architecture: architecture,
+                              incompatibilities: [.unsupportedArchitecture(architecture)])
+            XCTAssertEqual(ModelAvailabilityStatus(model: other),
+                           .notSupported(reason: notBuiltInExplanation(architecture)), architecture)
+            XCTAssertEqual(ModelAvailabilityStatus(model: other).chip, String(localized: "Not supported"))
+        }
+    }
+
+    func testQwen4FamilyKeepsEveryOtherStatus() {
+        let loadableFamily = model("Family-Fixture-Loadable", architecture: "qwen4_moe")
+        XCTAssertEqual(ModelAvailabilityStatus(model: loadableFamily), .loadable)
+        XCTAssertTrue(row(loadableFamily).showsMemoryFit)
+
+        let partial = model("Family-Fixture-Partial", architecture: "qwen4_moe",
+                            incompatibilities: [.unsupportedArchitecture("qwen4_moe"), .incompleteDownload])
+        XCTAssertEqual(ModelAvailabilityStatus(model: partial), .downloadIncomplete)
+
+        let malformed = model("Family-Fixture-Malformed", architecture: "qwen4_moe",
+                              incompatibilities: [.malformedConfiguration])
+        XCTAssertEqual(ModelAvailabilityStatus(model: malformed),
+                       .notSupported(reason: ModelIncompatibilityReason.malformedConfiguration.localizedDescription))
+
+        let ownCode = model("Family-Fixture-Code", architecture: "qwen4_moe",
+                            incompatibilities: [.requiresCustomModelCode("family_fixture.py")])
+        XCTAssertEqual(ModelAvailabilityStatus(model: ownCode), .notSupported(reason: notBuiltInExplanation("qwen4_moe")))
+
+        var withAdapter = model("Family-Fixture-Adapter", architecture: "qwen4_moe",
+                                incompatibilities: [.unsupportedArchitecture("qwen4_moe")])
+        withAdapter.suggestedExternalAdapter = adapterRequired.suggestedExternalAdapter
+        XCTAssertEqual(ModelAvailabilityStatus(model: withAdapter), .requiresAdapter)
+    }
+
+    func testPickerGroupsAwaitingModelsBetweenAvailableAndNotSupported() {
+        let awaiting = model("Family-Fixture-30B", architecture: "qwen4_moe",
+                             incompatibilities: [.unsupportedArchitecture("qwen4_moe")])
+        let loadableFamily = model("Family-Fixture-Loadable", architecture: "qwen4")
+        let nearMiss = model("Near-Miss-9B", architecture: "qwen40", incompatibilities: [.unsupportedArchitecture("qwen40")])
+        let groups = ModelPickerOrdering.groups([unsupported, awaiting, loadable, nearMiss, loadableFamily, adapterRequired])
+        XCTAssertEqual(groups.available.map(\.name), ["Family-Fixture-Loadable", "Qwen3.8-27B-MLX-4bit"])
+        XCTAssertEqual(groups.awaitingUpdate.map(\.name), ["Family-Fixture-30B"])
+        XCTAssertEqual(groups.unsupported.map(\.name),
+                       ["K2-Horizon-MoVA-36B-A4B-MLX-4bit", "Near-Miss-9B", "Rotated-Pack-30B-MLX-4bit"])
+        XCTAssertTrue(ModelPickerOrdering.groups([]).awaitingUpdate.isEmpty)
+    }
+
+    func testAwaitingUpdateStringsAreTranslatedForEverySupportedLanguage() throws {
+        let keys = ["After MLX update", "Available after an MLX update",
+                    "%@ models need a newer MLX runtime than this version of LLMmini includes. Architecture %@ will work after an LLMmini update that adds it."]
+        for language in ["ru", "de", "es", "fr", "it", "pt-BR", "nl", "pl", "uk", "tr", "zh-Hans", "zh-Hant", "ja", "ko", "hi", "id", "vi", "th"] {
+            let bundle = try XCTUnwrap(Bundle.main.url(forResource: language, withExtension: "lproj").flatMap(Bundle.init(url:)))
+            for key in keys {
+                let translated = bundle.localizedString(forKey: key, value: "MISSING_TRANSLATION", table: nil)
+                XCTAssertNotEqual(translated, "MISSING_TRANSLATION", language + key)
+                XCTAssertNotEqual(translated, key, language + key)
+            }
+        }
+    }
+
     /// Writes the library and picker rows for the four states. Opt-in: the
     /// output directory comes from the environment and must be a verification folder.
     func testLibraryRowsRenderEveryAvailabilityState() async throws {

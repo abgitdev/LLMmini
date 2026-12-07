@@ -391,7 +391,7 @@ struct MLXQwenMediaGeometry: Equatable, Sendable {
     }
 
     static func supports(architecture: String) -> Bool {
-        ["qwen2_vl", "qwen2_5_vl", "qwen3_vl", "qwen3_5", "qwen3_5_moe"]
+        ["qwen2_vl", "qwen2_5_vl", "qwen3_vl", "qwen3_5", "qwen3_5_moe", "qwen4_moe"]
             .contains(architecture.lowercased())
     }
 
@@ -402,9 +402,11 @@ struct MLXQwenMediaGeometry: Equatable, Sendable {
             ? preprocessor : directory.appendingPathComponent("processor_config.json")
         let read = try BoundedFileReader.read(at: path, maximumBytes: 1_048_576)
         guard !read.isTruncated else { throw MLXMediaSafetyError.invalidPreparedMedia }
-        struct Header: Decodable { let processor_class: String }
+        struct Header: Decodable { let processor_class: String? }
         let decoder = JSONDecoder()
         let header = try decoder.decode(Header.self, from: read.data)
+        let processorClass = header.processor_class
+            ?? ModelProcessorConfigurationAdapter.impliedProcessorClass(architecture: architecture.lowercased())
         struct VisionHeader: Decodable {
             struct Vision: Decodable { let num_heads: Int? }
             let vision_config: Vision?
@@ -413,7 +415,7 @@ struct MLXQwenMediaGeometry: Equatable, Sendable {
             at: directory.appendingPathComponent("config.json"), maximumBytes: 1_048_576)
         guard !modelConfig.isTruncated else { throw MLXMediaSafetyError.invalidPreparedMedia }
         let heads = (try? decoder.decode(VisionHeader.self, from: modelConfig.data))?.vision_config?.num_heads
-        switch header.processor_class {
+        switch processorClass {
         case "Qwen2VLProcessor":
             let value = try decoder.decode(Qwen2VLProcessorConfiguration.self, from: read.data)
             return Self(patchSize: value.patchSize, mergeSize: value.mergeSize,

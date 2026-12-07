@@ -371,6 +371,11 @@ extension ChatController {
                     summary += normalizer.finish()
                 }
                 await runtime.engine.generationFinished()
+                // The answer pass follows under the same run clock; without
+                // this both passes would report the whole run.
+                if let timing = AgentPassTimingScope.current, let recorder = runtime.engine.contextInspection {
+                    recorder.finishWallInterval(timing, passID: recorder.currentPassID)
+                }
             } catch {
                 await runtime.engine.generationFinished()
                 if usesStructuredRuntime, !runtime.engine.isModelLoaded {
@@ -562,6 +567,56 @@ extension ChatController {
         }) else {
             throw CancellationError()
         }
+    }
+
+    /// Whether the loaded model's next Chat request carries the thought of an
+    /// earlier reply. Templates differ (Qwen3.5's drops it, Qwen4's keeps it
+    /// unless `preserve_thinking` is false), and the GGUF prompt families decide
+    /// in the app. Measured once per package and thinking mode: the same short
+    /// conversation is counted by the request's own preflight, with and without
+    /// a thought in its earlier reply. Nil while that cannot be measured.
+    func chatCarriesEarlierThoughts(engine: LLMEngine, thinkingEnabled: Bool,
+                                    reasoningStrength: ReasoningStrength) async throws -> Bool? {
+        let key = engine.chatThoughtRetentionKey(thinkingEnabled: thinkingEnabled)
+        if let known = engine.chatThoughtRetention[key] { return known }
+        let thought = String(repeating: "Checking the earlier step once more before answering. ", count: 8)
+        let question = "What is the first step?", answer = "The first step is to read the notes.",
+            followUp = "And the second step?"
+        func reply(_ withThought: Bool) -> String {
+            (withThought ? "<think>\n" + thought + "\n</think>\n\n" : "") + answer
+        }
+        func count(_ withThought: Bool) async throws -> Int? {
+            if engine.isExternalMLXLoaded {
+                return try await engine.externalPromptTokenCount(messages: [["role": "user", "content": question],
+                    ["role": "assistant", "content": reply(withThought)], ["role": "user", "content": followUp]],
+                    thinkingEnabled: thinkingEnabled, reasoningStrength: reasoningStrength)
+            }
+            if engine.isGGUFLoaded {
+                let history = GemmaChatHistoryPolicy.ggufMessages([GGUFChatMessage(role: "user", content: question),
+                    GGUFChatMessage(role: "assistant", content: reply(withThought))], isGemma: engine.usesNativeGemmaTools)
+                return try await engine.preflightGGUFContext(messages: history + [GGUFChatMessage(role: "user", content: followUp)],
+                    maximumOutputTokens: 1, reasoningStrength: reasoningStrength)
+            }
+            let history = GemmaChatHistoryPolicy.modelMessages([.user(question), .assistant(reply(withThought))],
+                isGemma: MLXToolCallFormatPolicy.usesStrictGemmaReader(architecture: engine.loadedModel?.architecture))
+            return try await engine.preflightTextContext(messages: history + [.user(followUp)], tools: nil,
+                thinkingEnabled: thinkingEnabled, reasoningStrength: reasoningStrength)
+        }
+        guard let with = try await count(true), let without = try await count(false) else { return nil }
+        // The thought is about 80 tokens; a dropped one leaves at most its empty tags.
+        let carried = with - without > 16
+        engine.chatThoughtRetention[key] = carried
+        return carried
+    }
+
+    /// The thought tokens of the pass that just ended, as the producer counted
+    /// them, when the next request leaves them out; nil when it carries them.
+    func droppedReasoningTokens(of passID: UUID?, recorder: ContextInspectionRecorder?, thread: ChatThread,
+                                engine: LLMEngine, thinkingEnabled: Bool) -> Int? {
+        guard engine.chatDropsEarlierThoughts(thinkingEnabled: thinkingEnabled),
+              let recorder, recorder.threadID == thread.id else { return nil }
+        let passes = recorder.snapshot.passes
+        return (passID.flatMap { id in passes.first { $0.id == id } } ?? passes.last)?.reasoningTokens
     }
 
     func replaceContextMeter(

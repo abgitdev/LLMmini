@@ -23,9 +23,10 @@
   <a href="#agent-ready"><img alt="32 packages pass the Agent task" src="https://img.shields.io/badge/Agent--ready-32-3d7eff?labelColor=1b1b1f"></a>
   <img alt="6 modes" src="https://img.shields.io/badge/modes-6-6e7681?labelColor=1b1b1f">
   <img alt="Engines: MLX and llama.cpp" src="https://img.shields.io/badge/engines-MLX%20%7C%20llama.cpp-6e7681?labelColor=1b1b1f">
+  <img alt="Qwen4: MLX and GGUF" src="https://img.shields.io/badge/Qwen4-MLX%20%7C%20GGUF-3d7eff?labelColor=1b1b1f">
   <img alt="MCP over stdio" src="https://img.shields.io/badge/MCP-stdio-6e7681?labelColor=1b1b1f">
   <img alt="6 built-in skills" src="https://img.shields.io/badge/skills-6%20built--in-6e7681?labelColor=1b1b1f">
-  <a href="https://www.virustotal.com/gui/file/d076dd42fe4348fd31524faca01f099d6e48caaf1da603051df6b619a6b7eca7"><img alt="VirusTotal: no security vendor flagged the 1.0.0 DMG" src="https://img.shields.io/badge/VirusTotal-clean-2ea44f?labelColor=1b1b1f"></a>
+  <a href="https://www.virustotal.com/gui/file/fd05a31b26b91015ff3bada2c895688f1569cb304ccd898fe89fe8b46b37f8f9"><img alt="VirusTotal: no security vendor flagged the 1.1.0 DMG" src="https://img.shields.io/badge/VirusTotal-clean-2ea44f?labelColor=1b1b1f"></a>
 </p>
 
 <h3 align="center">Local language models on your Mac: chat, agent and computer use, in one native app.</h3>
@@ -203,7 +204,7 @@ the instruction and skill files LLMmini loads. While the agent works:
   keeps its progress.
 
 <p align="center">
-  <img src="docs/images/agent-run.png" width="100%" alt="An Agent run: the steps of the plan, the commands it ran, the run line above the composer and the Files, Git and Terminal pane">
+  <img src="docs/images/agent-run.png" width="100%" alt="An Agent run with Qwen4 in GGUF: the plan and its steps, the files the agent created and edited, and the run line above the composer. The memory panel over the window is from Activity Monitor in macOS, not from LLMmini.">
 </p>
 
 ### Computer Use
@@ -306,6 +307,12 @@ LLMmini…**. Details: [Skills](docs/SKILLS.md).
   Python engine.
 - **Model evaluations** runs a personal exam of nine tasks with the loaded model
   and sums up the results per model and task.
+- **Settings → Models → Speculative decoding** can speed up packages that carry
+  a trained MTP head, Qwen4 in GGUF among them. It is off by default.
+
+<p align="center">
+  <img src="docs/images/speculative-decoding.png" width="560" alt="Settings, Models: the Speculative decoding switch, turned on">
+</p>
 
 [Model engines and speed options](docs/ENGINES.md) explains the engines,
 speculative decoding and the optional Python MLX engine.
@@ -456,9 +463,10 @@ GGUF and Agents-A1-4B. The full method and both prompts are in
   packages, at about 4–6 tokens per second, took 6.2–11.3 minutes.
 - **Memory decides the model size.** 16 GB runs small models (4–12B at 4-bit);
   models of 27–35B at 4-bit need 32 GB or more. A model whose weights alone do
-  not fit is marked in the model list; loading it anyway is slow. No Mac with
-  8 or 16 GB was tested: these sizes follow from the memory the models used on
-  the 32 GB Mac.
+  not fit is marked in the model list; loading it anyway is slow. A GGUF model
+  whose weights exceed the Mac's GPU memory limit is marked too and cannot be
+  loaded. No Mac with 8 or 16 GB was tested: these sizes follow from the memory
+  the models used on the 32 GB Mac.
 - **Disk space** for the models you choose: LLMmini brings none of its own.
 
 ## Known limits
@@ -469,7 +477,8 @@ GGUF and Agents-A1-4B. The full method and both prompts are in
 - **Agent mode needs a model that calls tools reliably.** Nine of the tested
   packages did not finish the Agent task; Chat has no such requirement.
 - **GGUF models reserve their whole context when they load.** If the chosen
-  context does not fit, LLMmini loads the largest that fits and shows it.
+  context does not fit, LLMmini loads the largest that fits, shows it and
+  says why.
 - **Documents' built-in search matches words** and passes at most six passages to
   the model; the optional encoder adds search by meaning.
 - **Full access lets the model run any command as your user.** Use a scratch
@@ -500,6 +509,26 @@ All limits, with the details: [Known limits](docs/LIMITS.md).
   vulnerability privately.
 - [Third-party notices](THIRD_PARTY_NOTICES.md): the open-source components and
   their licenses.
+
+## Changelog
+
+### 1.1.0 (build 2)
+
+- Added Qwen4 MoE support in MLX and GGUF, including image input with compatible
+  packages. Supported Qwen4 GGUF packages can use speculative decoding.
+- Kept Qwen4 on its faster attention path in long MLX Agent conversations by
+  leaving its cache uncompressed.
+- Added longer selectable context windows for Qwen4 where memory allows.
+- Added loading of Qwen3.5-family MLX packages that declare the
+  `Qwen3_5Tokenizer` class.
+- Clarified what happens when a GGUF model or context window exceeds the Mac's
+  GPU memory limit.
+- Improved the layout of Chat tables and the formatting of update notes.
+- Made the context count and reasoning timer consistent in Chat and added
+  protection against repeating thoughts.
+- Improved one-page scrolling and argument feedback in Computer mode.
+- Added Cmd shortcut hints for the model when a Ctrl-letter shortcut has no
+  visible effect in Computer mode.
 
 ## License
 

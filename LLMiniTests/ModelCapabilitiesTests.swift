@@ -1046,6 +1046,97 @@ final class ModelCapabilitiesTests: XCTestCase {
         XCTAssertEqual(textTokens[2_048...].size, 1)
     }
 
+    /// Query chunks of 1,024 or more at head dimension 256 fail on M5 with the pinned MLX.
+    func testQwen4MoEPrefillNeverExceeds512QueriesPerForward() {
+        XCTAssertEqual(MLXPromptSafetyPolicy.incrementalPrefillStepTokens(architecture: "qwen4_moe", isGGUF: false), 512)
+        XCTAssertNil(MLXPromptSafetyPolicy.incrementalPrefillStepTokens(architecture: "qwen4_moe", isGGUF: true))
+        XCTAssertEqual(MLXPromptSafetyPolicy.iteratorPrefillStepTokens(admitted: 1_024, configured: 512), 512)
+        XCTAssertEqual(MLXPromptSafetyPolicy.iteratorPrefillStepTokens(admitted: 300, configured: 512), 300)
+        XCTAssertEqual(MLXPromptSafetyPolicy.iteratorPrefillStepTokens(admitted: 1_024, configured: nil), 1_024)
+    }
+
+    func testQwen4MoERunsWithoutARollingWindowAndOtherModelsKeepIt() {
+        let thread = ChatThread()
+        thread.kvCacheMode = .rollingWindow
+        let requested = GenerationPolicy.parameters(for: ChatGenerationSettings(thread: thread))
+        XCTAssertNotNil(requested.maxKVSize)
+        let qwen4 = MLXPromptSafetyPolicy.runtimeParameters(requested, architecture: "qwen4_moe", isGGUF: false)
+        XCTAssertNil(qwen4.maxKVSize)
+        XCTAssertEqual(qwen4.prefillStepSize, 512)
+        XCTAssertEqual(qwen4.temperature, requested.temperature)
+        let other = MLXPromptSafetyPolicy.runtimeParameters(requested, architecture: "qwen3_5", isGGUF: false)
+        XCTAssertEqual(other.maxKVSize, requested.maxKVSize)
+        XCTAssertEqual(other.prefillStepSize, 2_048)
+    }
+
+    /// Qwen4's sparse attention needs a floating-point cache: a KV compression
+    /// request is dropped for it as a rolling window is; other models keep it.
+    func testQwen4IgnoresKVCompressionAndOtherModelsKeepIt() {
+        for mode in [KVCacheMode.quantized8Bit, .quantized4Bit] {
+            let thread = ChatThread()
+            thread.kvCacheMode = mode
+            var requested = GenerationPolicy.parameters(for: ChatGenerationSettings(thread: thread))
+            requested.kvScheme = mode == .quantized8Bit ? "affine8" : "affine4"
+            XCTAssertNotNil(requested.kvBits)
+            for architecture in ["qwen4_moe", "qwen4_moe_text", "qwen4_exp"] {
+                XCTAssertTrue(MLXPromptSafetyPolicy.keepsUnquantizedKVCache(architecture: architecture))
+                let qwen4 = MLXPromptSafetyPolicy.runtimeParameters(requested, architecture: architecture, isGGUF: false)
+                XCTAssertNil(qwen4.kvBits, architecture)
+                XCTAssertNil(qwen4.kvScheme, architecture)
+                XCTAssertEqual(qwen4.temperature, requested.temperature)
+            }
+            for architecture in ["qwen3_5", "qwen3_5_moe", "gemma4_text", "qwen4exp"] {
+                XCTAssertFalse(MLXPromptSafetyPolicy.keepsUnquantizedKVCache(architecture: architecture))
+                let other = MLXPromptSafetyPolicy.runtimeParameters(requested, architecture: architecture, isGGUF: false)
+                XCTAssertEqual(other.kvBits, requested.kvBits, architecture)
+                XCTAssertEqual(other.kvScheme, requested.kvScheme, architecture)
+                XCTAssertNotNil(other.kvScheme, architecture)
+                XCTAssertEqual(other.kvGroupSize, requested.kvGroupSize, architecture)
+            }
+        }
+        XCTAssertFalse(MLXPromptSafetyPolicy.keepsUnquantizedKVCache(architecture: nil))
+    }
+
+    /// A Qwen4 table read that failed during decoding ends the pass with the
+    /// error instead of its completion; a healthy pass completes unchanged.
+    @MainActor
+    func testUnreadableDiskBackedParametersEndThePassWithoutCompletingIt() async throws {
+        func pass() -> AsyncThrowingStream<Generation, Error> {
+            AsyncThrowingStream { continuation in
+                continuation.yield(.chunk("4"))
+                continuation.yield(.info(GenerateCompletionInfo(promptTokenCount: 8, generationTokenCount: 1,
+                                                                promptTime: 0.01, generationTime: 0.01)))
+                continuation.finish()
+            }
+        }
+        struct ReadFailure: Error {}
+        var failures = 0
+        var chunks: [String] = [], completed = false
+        do {
+            for try await item in LLMEngine.checkingDiskBackedParameters(pass(), check: { throw ReadFailure() },
+                                                                       failed: { failures += 1 }) {
+                if case .chunk(let text) = item { chunks.append(text) }
+                if case .info = item { completed = true }
+            }
+            XCTFail("The pass must end with the read failure")
+        } catch {
+            XCTAssertEqual(error as? MLXDiskBackedParametersError, .unreadable)
+            XCTAssertEqual(error.localizedDescription, String(localized: "The model's files could not be read while it was answering, for example because their disk was disconnected. This answer is incomplete. Load the model again to continue."))
+        }
+        XCTAssertEqual(chunks, ["4"])
+        XCTAssertFalse(completed)
+        XCTAssertEqual(failures, 1)
+
+        var items = 0, healthyCompleted = false
+        for try await item in LLMEngine.checkingDiskBackedParameters(pass(), check: {}, failed: { failures += 1 }) {
+            items += 1
+            if case .info = item { healthyCompleted = true }
+        }
+        XCTAssertEqual(items, 2)
+        XCTAssertTrue(healthyCompleted)
+        XCTAssertEqual(failures, 1)
+    }
+
     func testMLXSynchronousShapeFailureThrowsInsteadOfTerminatingProcess() {
         XCTAssertThrowsError(
             try MLX.withError {
@@ -1338,6 +1429,37 @@ final class ModelCapabilitiesTests: XCTestCase {
             ContextCompactionHistoryPresentation.maximumDisplayedRecords
         )
         XCTAssertEqual(items.first?.createdAt, records.last?.createdAt)
+    }
+
+    /// A Chat reply's thought is not sent with the next message, so the meter
+    /// leaves it out when the reply ends: the figure between turns only grows
+    /// with the conversation, instead of dropping when the next turn starts.
+    func testContextMeterLeavesOutAFinishedRepliesThoughtSoTurnsNeverDrop() {
+        // Request, generated tokens (thought + answer), thought, next request.
+        let turns = [(500, 2_000, 1_900, 640), (640, 2_600, 2_200, 1_100), (1_100, 120, 50, nil as Int?)]
+        var previousCarried = 0
+        for (prompt, generated, thought, nextPrompt) in turns {
+            XCTAssertGreaterThanOrEqual(prompt, previousCarried, "a new turn never starts below the last figure")
+            let live = ContextMeterPresentation.updatedTokenCount(current: prompt, promptTokenCount: 0,
+                                                                  generationTokenCount: generated)
+            let carried = ContextMeterPresentation.carriedTokenCount(completed: live, reasoningTokens: thought)
+            XCTAssertEqual(carried, prompt + generated - thought)
+            if let nextPrompt { XCTAssertLessThanOrEqual(carried, nextPrompt) }
+            previousCarried = carried
+        }
+        XCTAssertEqual(ContextMeterPresentation.carriedTokenCount(completed: 900, reasoningTokens: nil), 900)
+        XCTAssertEqual(ContextMeterPresentation.carriedTokenCount(completed: 900, reasoningTokens: 0), 900)
+        XCTAssertEqual(ContextMeterPresentation.carriedTokenCount(completed: 100, reasoningTokens: 400), 0)
+        XCTAssertEqual(ContextMeterPresentation.carriedTokenCount(completed: 100, reasoningTokens: -5), 100)
+        XCTAssertEqual(ContextMeterPresentation.carriedTokenCount(completed: Int.max, reasoningTokens: Int.max), 0)
+
+        let note = String(localized: "The reasoning of a finished reply is not sent again, so it leaves the count when the reply ends.")
+        let chat = ContextMeterPresentation(usedTokens: 1_040, contextLimit: 16_384, leavesOutEarlierReasoning: true)
+        XCTAssertTrue(chat.composerHelp.hasSuffix(note))
+        XCTAssertEqual(chat.composerLabel, "1.0K / 16K")
+        XCTAssertFalse(ContextMeterPresentation(usedTokens: 1_040, contextLimit: 16_384).composerHelp.contains(note))
+        XCTAssertFalse(ContextMeterPresentation(usedTokens: 0, contextLimit: 16_384, leavesOutEarlierReasoning: true)
+            .composerHelp.contains(note))
     }
 
     func testContextMeterTokenUpdatesAreSafeForFreshAndMalformedCounters() {

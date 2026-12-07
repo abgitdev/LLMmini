@@ -1181,3 +1181,199 @@ extension SelectableMarkdownParagraphTests {
         XCTAssertGreaterThan(paragraphs, Self.answerShapes.count * 7)
     }
 }
+
+/// Markdown tables as the transcript draws them. `LLMINI_TABLE_RENDER_DIRECTORY`
+/// chooses where the pictures go; without it the views are only laid out.
+extension SelectableMarkdownParagraphTests {
+    static let tableRenderCases: [(name: String, text: String)] = {
+        let sentence = "The quick brown fox jumps over the lazy dog while the build keeps running."
+        func table(_ headers: [String], _ rows: [[String]]) -> String {
+            ([headers, headers.map { _ in "---" }] + rows).map { "| " + $0.joined(separator: " | ") + " |" }
+                .joined(separator: "\n")
+        }
+        let wide = (1...10).map { "Column \($0)" }
+        return [
+            ("two-short", table(["Key", "Value"], [["Alpha", "1"], ["Beta", "2"], ["Gamma", "3"]])),
+            ("two-long", table(["Option", "What it does"], [["Fast mode", sentence + " " + sentence],
+                                                           ["Careful mode", sentence], ["Off", "Nothing."]])),
+            ("three-names", table(["Имя", "Роль", "Заметки"], [
+                ["Анна Петрова", "Разработчик", "Пишет код интерфейса и каждый день проверяет сборку."],
+                ["Boris", "Designer", sentence],
+                ["Мария", "Тестировщик", "Короткая заметка."]])),
+            ("four-columns", table(["Model", "Size", "Speed", "Notes"], [
+                ["Small", "1 GB", "fast", "Good for short answers."],
+                ["Medium", "4 GB", "normal", sentence],
+                ["Large", "16 GB", "slow", "Needs a lot of memory."]])),
+            ("six-columns", table(["A", "B", "C", "D", "E", "F"], [
+                ["one", "two", "three", "four", "five", "six"],
+                ["longer text here", "x", "y", sentence, "z", "w"]])),
+            ("eight-columns", table((1...8).map { "Header \($0)" }, [
+                (1...8).map { "cell \($0)" }, (1...8).map { $0 == 4 ? sentence : "v\($0)" }])),
+            ("ten-columns", table(wide, [(1...10).map { "r1c\($0)" }, (1...10).map { "r2c\($0)" }])),
+            ("long-cells", table(["Item", "Location"], [
+                ["Link", "https://example.com/a/very/long/path/that/keeps/going/" + String(repeating: "segment/", count: 12)],
+                ["Path", "/Users/example/Library/Application Support/Example/" + String(repeating: "folder/", count: 10) + "file.txt"],
+                ["Word", "Supercalifragilisticexpialidocious" + String(repeating: "x", count: 60)]])),
+            ("thirty-rows", table(["#", "Name", "Status"], (1...32).map { ["\($0)", "Task number \($0)", $0 % 3 == 0 ? "done" : "open"] })),
+            ("inline-markdown", table(["Style", "Example"], [
+                ["**Bold**", "Some **bold** words"], ["Code", "Run `swift build` first"],
+                ["Link", "See [the docs](https://example.com/docs)"], ["Emoji", "Ready 🧰 ✅ 👩🏽‍💻"]])),
+            ("cyrillic-cjk", table(["Язык", "Пример", "说明"], [
+                ["Русский", "Съешь же ещё этих мягких французских булок", "俄语"],
+                ["中文", "最后一行必须完整显示，无论窗口多宽或多窄。", "中文例子"]])),
+            ("alignment", "| Left | Center | Right |\n|:---|:---:|---:|\n| a | b | 1 |\n| longer left | middle | 12,345.67 |"),
+            ("escaped-pipes", "| Expression | Meaning |\n|---|---|\n| `a | b` | either side |\n| x \\| y | a literal pipe |\n| `c \\| d` | escaped in code |"),
+            ("paragraph-around", "Here is the comparison:\n| A | B |\n|---|---|\n| 1 | 2 |\nAnd a paragraph right after it."),
+            ("two-tables", table(["First", "Table"], [["a", "b"]]) + "\n\nBetween the tables.\n\n" + table(["Second", "Table", "Here"], [["c", "d", "e"]])),
+            ("in-list", "1. First item\n   | A | B |\n   |---|---|\n   | 1 | 2 |\n2. Second item"),
+            ("in-quote", "> | A | B |\n> |---|---|\n> | 1 | 2 |"),
+            ("no-outer-pipes", "Name | Value\n--- | ---\nAlpha | 1\nBeta | 2"),
+            ("uneven-rows", "| A | B | C |\n|---|---|---|\n| 1 |\n| 1 | 2 | 3 | 4 |\n| only one cell |\n| x | y | z |"),
+            ("streaming-header", "Here is the table:\n\n| Name | Value |"),
+            ("streaming-separator", "Here is the table:\n\n| Name | Value |\n|---|---|"),
+            ("streaming-half-separator", "Here is the table:\n\n| Name | Value |\n|---|--"),
+            ("streaming-half-row", "Here is the table:\n\n| Name | Value |\n|---|---|\n| One | 1 |\n| Two | the value is still bei"),
+        ]
+    }()
+
+    @MainActor
+    private static func tablePicture<V: View>(_ view: V, width: CGFloat, dark: Bool) throws -> NSBitmapImageRep {
+        let host = NSHostingView(rootView: view.frame(width: width, alignment: .topLeading).background(LLMiniUI.canvas)
+            .environment(\.colorScheme, dark ? .dark : .light).environment(\.locale, Locale(identifier: "en")))
+        host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        host.setFrameSize(NSSize(width: width, height: 1_200))
+        host.layoutSubtreeIfNeeded()
+        host.setFrameSize(NSSize(width: width, height: max(40, ceil(host.fittingSize.height))))
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        return bitmap
+    }
+
+    @MainActor
+    private static func saveTablePicture(_ bitmap: NSBitmapImageRep, _ name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["LLMINI_TABLE_RENDER_DIRECTORY"] else { return }
+        let folder = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(name + ".png"))
+    }
+
+    /// A table of the largest size drawn as one table is laid out quickly, at
+    /// a height that holds all of its rows, and no wider than the column.
+    @MainActor
+    func testAHundredRowTableLaysOutQuicklyAndWhole() throws {
+        let headers = (1...8).map { "Column \($0)" }
+        let rows = (1...MarkdownTableParsingPolicy.maximumRows).map { row in
+            (1...8).map { $0 == 3 ? "Row \(row) has a longer note that wraps" : "r\(row)c\($0)" }
+        }
+        let text = ([headers, headers.map { _ in "---" }] + rows).map { "| " + $0.joined(separator: " | ") + " |" }
+            .joined(separator: "\n")
+        let started = Date()
+        let host = NSHostingView(rootView: MarkdownText(text: text).frame(width: 760))
+        host.setFrameSize(NSSize(width: 760, height: 100))
+        let height = host.fittingSize.height
+        host.setFrameSize(NSSize(width: 760, height: height))
+        host.layoutSubtreeIfNeeded()
+        let elapsed = Date().timeIntervalSince(started)
+        XCTAssertLessThan(elapsed, 3, "A 100-row table took \(elapsed) s")
+        XCTAssertGreaterThan(height, CGFloat(rows.count) * 20, "Every row has its own line")
+        XCTAssertEqual(host.fittingSize.width, 760)
+    }
+
+    /// Chat at a narrow pane, a portrait window and the full reading column,
+    /// and a Council or Compare answer in a wide window.
+    @MainActor
+    func testTablesRenderAtEveryTranscriptWidth() throws {
+        for (name, text) in Self.tableRenderCases {
+            let message = StoredMessage(role: "assistant", content: text)
+            for dark in [false, true] {
+                let sheet = HStack(alignment: .top, spacing: 24) {
+                    ForEach([CGFloat(308), 520, 760], id: \.self) { width in
+                        MessageView(message: message).frame(width: width, alignment: .topLeading)
+                            .overlay { Rectangle().strokeBorder(.red.opacity(0.35), lineWidth: 1) }
+                    }
+                }.padding(12)
+                try Self.saveTablePicture(try Self.tablePicture(sheet, width: 308 + 520 + 760 + 48 + 24, dark: dark),
+                                          "\(name)-chat-\(dark ? "dark" : "light")")
+            }
+            try Self.saveTablePicture(try Self.tablePicture(MarkdownText(text: text).padding(12), width: 1_024, dark: false),
+                                      "\(name)-wide-light")
+        }
+    }
+}
+
+extension SelectableMarkdownParagraphTests {
+    @Observable @MainActor
+    final class StreamedTableText {
+        var text = ""
+    }
+
+    private struct StreamedTranscript: View {
+        let earlier: [StoredMessage]
+        let model: StreamedTableText
+
+        var body: some View {
+            ScrollView {
+                VStack(alignment: .leading, spacing: FeedMetrics.sectionGap) {
+                    LazyVStack(alignment: .leading, spacing: FeedMetrics.sectionGap) {
+                        ForEach(earlier.indices, id: \.self) { MessageView(message: earlier[$0]) }
+                    }
+                    MessageView(message: StoredMessage(role: "assistant", content: model.text))
+                }
+                .padding(.horizontal, 16)
+            }
+            .defaultScrollAnchor(.bottom)
+        }
+    }
+
+    /// Scroll bars as a mouse user with "Show scroll bars: Always" sees them.
+    @MainActor
+    private static func setScrollerStyle(_ style: NSScroller.Style, in view: NSView) {
+        (view as? NSScrollView)?.scrollerStyle = style
+        view.subviews.forEach { setScrollerStyle(style, in: $0) }
+    }
+
+    /// The table that is being written, at the end of a long scrolled transcript
+    /// in a real window, captured after each streamed piece.
+    @MainActor
+    func testATableStreamsIntoAScrolledTranscript() throws {
+        let earlier = (0..<6).map { index in
+            StoredMessage(role: "assistant", content: index.isMultiple(of: 2)
+                ? String(repeating: "An earlier answer that fills the transcript. ", count: 12)
+                : Self.tableRenderCases.first { $0.name == "four-columns" }!.text)
+        }
+        for name in ["three-names", "long-cells"] {
+            let finished = Self.tableRenderCases.first { $0.name == name }!.text
+            let lines = finished.components(separatedBy: "\n")
+            var states: [String] = []
+            for count in 1...lines.count {
+                let prefix = lines.prefix(count).joined(separator: "\n")
+                states.append(prefix)
+                if count < lines.count { states.append(prefix + "\n" + lines[count].prefix(7)) }
+            }
+            for width in [CGFloat(340), 792] {
+                let model = StreamedTableText()
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 640),
+                                      styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: .aqua)
+                window.contentView = NSHostingView(rootView: StreamedTranscript(earlier: earlier, model: model)
+                    .background(LLMiniUI.canvas))
+                defer { window.close() }
+                for (index, state) in states.enumerated() {
+                    model.text = "Here is the table:\n\n" + state
+                    for style in [NSScroller.Style.overlay, .legacy] {
+                        Self.setScrollerStyle(style, in: try XCTUnwrap(window.contentView))
+                        for _ in 0..<4 { RunLoop.main.run(until: Date().addingTimeInterval(0.03)) }
+                        window.contentView?.layoutSubtreeIfNeeded()
+                        let view = try XCTUnwrap(window.contentView)
+                        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                        view.cacheDisplay(in: view.bounds, to: bitmap)
+                        try Self.saveTablePicture(bitmap, "streaming-transcript-\(name)-\(Int(width))-\(style == .legacy ? "legacy" : "overlay")-"
+                            + String(format: "%02d", index))
+                    }
+                }
+            }
+        }
+    }
+}

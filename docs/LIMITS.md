@@ -37,6 +37,40 @@ and on the Mac's memory; read this before choosing a model.
   applications: on 32 GB, Inkling-2-Mini Q4_K_M loads with about 29K tokens.
   GGUF runs also re-read the prompt more often than MLX runs, which makes long
   Agent tasks slower.
+
+  The Mac's GPU memory limit must accommodate resident weights, compute buffers
+  and a usable window. When the estimate rules out even the smallest window,
+  the model row and picker show **Too big for this Mac's GPU**. The load
+  confirmation explains the limit, and loading fails with a GPU memory error
+  if no window fits. When the GPU limit allows a smaller window, the
+  confirmation can show about how many tokens will load. The loaded context
+  shows **Reduced from …** when the GPU limit forced a reduction.
+- **Qwen4 input and decoding.** Qwen4 on MLX supports still images with a
+  compatible vision package. Video input is unavailable. MLX packages with
+  model type `qwen4_moe` use ordinary decoding. Qwen4 trained-head speculation
+  requires GGUF. Qwen4 on MLX ignores KV cache compression, including automatic
+  compression during Agent memory recovery and compression saved in a run.
+- **Qwen4 output.** Very low-bit packages can repeat themselves or give
+  incorrect answers. Qwen4 can mix words from other languages into a
+  non-English reply.
+- **Qwen4 in Agent on MLX.** On the calculator task above, a plain 4-bit MLX
+  package of Qwen4 finished in 2 h 40 min (221 steps at about 33 tokens per
+  second) on the 32 GB Mac. The same model as a Q4_K_M GGUF finished in 18 to
+  40 min in three runs (33 to 45 steps). The MLX package needed many more
+  steps and much longer reasoning; its decoding speed was not the cause. Use
+  GGUF for Agent work with Qwen4.
+- **Qwen4 in GGUF reads a long conversation again.** A pass whose prompt is
+  not an exact continuation of the previous one reads the whole conversation
+  from the start. At about 45K tokens that took about three minutes on the
+  32 GB Mac, and a long Agent run can do it several times.
+- **Long Qwen4 windows.** Compatible packages can offer windows up to
+  1,048,576 tokens when the model and memory allow it. The memory estimates
+  put the 512K and 1M windows out of reach on a 32 GB Mac.
+  Coverage for those sizes comes from memory estimates and unit tests.
+- **Automatic context compaction.** With compaction on, eligible conversations
+  reach the compaction threshold at about 64K tokens or earlier. Smaller
+  windows, the configured trigger and the output reserve can lower the
+  threshold. Agent can prepare space earlier for tool results.
 - **Documents' built-in search matches words, line by line.** It ranks single
   lines of a text file (a page of a PDF, a paragraph of a Word document; long
   ones in pieces of up to 4 KB) by the words of the question and passes at most

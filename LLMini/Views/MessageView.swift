@@ -3279,17 +3279,33 @@ enum ThinkingParser {
 }
 
 struct MarkdownTableBlock: Equatable, Sendable {
+    enum Alignment: Equatable, Sendable {
+        case leading, center, trailing
+    }
+
     let headers: [String]
     let rows: [[String]]
+    let alignments: [Alignment]
+
+    init(headers: [String], rows: [[String]], alignments: [Alignment]? = nil) {
+        self.headers = headers
+        self.rows = rows
+        self.alignments = alignments ?? headers.map { _ in .leading }
+    }
 }
 
+/// GitHub-flavoured tables: optional outer pipes, `\|` and pipes inside code
+/// spans as cell text, alignment colons, short rows padded and extra cells
+/// dropped. A line without a pipe ends a table. The header that ends a message
+/// is a table while it is written, and a row that has only begun is not drawn.
 enum MarkdownTableParsingPolicy {
     enum Block: Equatable, Sendable {
         case text(String)
         case table(MarkdownTableBlock)
     }
 
-    static let maximumColumns = 8
+    static let maximumColumns = 32
+    /// A longer table continues as another table under the same header.
     static let maximumRows = 100
 
     static func blocks(in source: String) -> [Block] {
@@ -3311,12 +3327,19 @@ enum MarkdownTableParsingPolicy {
         }
 
         while index < lines.count {
+            if index + 1 == lines.count, let headers = startedHeader(lines[index]) {
+                flushText()
+                result.append(.table(.init(headers: headers, rows: [])))
+                break
+            }
             guard index + 1 < lines.count,
                   let headers = cells(in: lines[index]),
-                  headers.count <= maximumColumns,
-                  let separators = cells(in: lines[index + 1]),
-                  separators.count == headers.count,
-                  separators.allSatisfy(isSeparatorCell)
+                  !headers.isEmpty, headers.count <= maximumColumns,
+                  let alignments = alignments(
+                      in: lines[index + 1],
+                      columns: headers.count,
+                      isLastLine: index + 2 == lines.count
+                  )
             else {
                 pendingText.append(lines[index])
                 index += 1
@@ -3326,43 +3349,282 @@ enum MarkdownTableParsingPolicy {
             flushText()
             index += 2
             var rows: [[String]] = []
-            while index < lines.count, rows.count < maximumRows,
-                  let row = cells(in: lines[index]), !row.isEmpty {
-                var normalized = Array(row.prefix(headers.count))
-                if normalized.count < headers.count {
-                    normalized.append(
-                        contentsOf: repeatElement(
-                            "",
-                            count: headers.count - normalized.count
-                        )
-                    )
-                }
-                rows.append(normalized)
+            while index < lines.count, let row = cells(in: lines[index]) {
                 index += 1
+                if index == lines.count, row.allSatisfy(\.isEmpty) { break }
+                if rows.count == maximumRows {
+                    result.append(.table(.init(headers: headers, rows: rows, alignments: alignments)))
+                    rows.removeAll(keepingCapacity: true)
+                }
+                rows.append(
+                    Array(row.prefix(headers.count))
+                        + repeatElement("", count: max(0, headers.count - row.count))
+                )
             }
-            result.append(.table(.init(headers: headers, rows: rows)))
+            result.append(.table(.init(headers: headers, rows: rows, alignments: alignments)))
         }
         flushText()
         return result
     }
 
+    /// The last line of a message that starts like a table header: while it
+    /// is written it is drawn as the header, not as a line of pipes.
+    private static func startedHeader(_ line: String) -> [String]? {
+        guard line.trimmingCharacters(in: .whitespaces).hasPrefix("|"),
+              let headers = cells(in: line), !headers.isEmpty, headers.count <= maximumColumns,
+              headers.contains(where: { !$0.isEmpty }), !headers.allSatisfy(isSeparatorCell) else { return nil }
+        return headers
+    }
+
+    /// The cells of a table line, or nil when the line has no pipe that
+    /// separates cells. Quote markers in front of the line are set aside.
     private static func cells(in line: String) -> [String]? {
-        var value = line.trimmingCharacters(in: .whitespaces)
-        guard value.contains("|") else { return nil }
-        if value.first == "|" { value.removeFirst() }
-        if value.last == "|" { value.removeLast() }
-        let cells = value.split(
-            separator: "|",
-            omittingEmptySubsequences: false
-        ).map { $0.trimmingCharacters(in: .whitespaces) }
-        return cells.count >= 2 ? cells : nil
+        var value = Substring(line.trimmingCharacters(in: .whitespaces))
+        while value.hasPrefix(">") {
+            value = value.dropFirst().drop { $0 == " " || $0 == "\t" }
+        }
+        let characters = Array(value)
+        var cells: [String] = []
+        var current = ""
+        var separated = false
+        var endsWithSeparator = false
+        var openTicks = 0
+        var position = 0
+        while position < characters.count {
+            let character = characters[position]
+            endsWithSeparator = false
+            if character == "\\", position + 1 < characters.count {
+                let next = characters[position + 1]
+                if next == "|", openTicks > 0 {
+                    current.append("|")
+                } else {
+                    current.append(character)
+                    current.append(next)
+                }
+                position += 2
+                continue
+            }
+            if character == "`" {
+                var run = 1
+                while position + run < characters.count, characters[position + run] == "`" { run += 1 }
+                if openTicks == 0 {
+                    if closingRun(of: run, in: characters, after: position + run) { openTicks = run }
+                } else if run == openTicks {
+                    openTicks = 0
+                }
+                current += String(repeating: "`", count: run)
+                position += run
+                continue
+            }
+            if character == "|", openTicks == 0 {
+                cells.append(current)
+                current = ""
+                separated = true
+                endsWithSeparator = true
+            } else {
+                current.append(character)
+            }
+            position += 1
+        }
+        guard separated else { return nil }
+        if !endsWithSeparator { cells.append(current) }
+        if value.hasPrefix("|") { cells.removeFirst() }
+        return cells.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    private static func closingRun(of length: Int, in characters: [Character], after start: Int) -> Bool {
+        var position = start
+        while position < characters.count {
+            guard characters[position] == "`" else { position += 1; continue }
+            var run = 0
+            while position < characters.count, characters[position] == "`" { run += 1; position += 1 }
+            if run == length { return true }
+        }
+        return false
+    }
+
+    /// The alignments a delimiter row gives, or nil when the line is not
+    /// one. The last line of a message may be a delimiter row still being
+    /// written: its finished cells count and the rest stay leading.
+    private static func alignments(
+        in line: String,
+        columns: Int,
+        isLastLine: Bool
+    ) -> [MarkdownTableBlock.Alignment]? {
+        guard let cells = cells(in: line) else { return nil }
+        if cells.count == columns, cells.allSatisfy(isSeparatorCell) {
+            return cells.map(alignment)
+        }
+        let body = line.trimmingCharacters(in: .whitespaces)
+        guard isLastLine, cells.count <= columns,
+              body.allSatisfy({ "|-: ".contains($0) }) else { return nil }
+        let finished = cells.filter(isSeparatorCell).map(alignment)
+        return finished + repeatElement(.leading, count: columns - finished.count)
     }
 
     private static func isSeparatorCell(_ value: String) -> Bool {
         let dashes = value.trimmingCharacters(
             in: CharacterSet(charactersIn: ":")
         )
-        return dashes.count >= 3 && dashes.allSatisfy { $0 == "-" }
+        return !dashes.isEmpty && value.count - dashes.count <= 2 && dashes.allSatisfy { $0 == "-" }
+    }
+
+    private static func alignment(_ value: String) -> MarkdownTableBlock.Alignment {
+        switch (value.hasPrefix(":"), value.hasSuffix(":")) {
+        case (true, true): .center
+        case (false, true): .trailing
+        default: .leading
+        }
+    }
+}
+
+/// Column widths of a Markdown table. Every column gets at least the width of
+/// its longest unbreakable word; then all columns grow together up to one
+/// common width, each stopping where its cells fit on one line. Short
+/// columns therefore stay on one line and long text wraps.
+enum MarkdownTableLayoutPolicy {
+    static let cellHorizontalPadding: CGFloat = 10
+    /// A narrow column, padding included, unless its text is narrower still.
+    static let minimumColumnWidth: CGFloat = 44
+    /// A column whose text wraps keeps at least this width, so that a long
+    /// sentence is never squeezed into a few words per line.
+    static let narrowestWrappingColumnWidth: CGFloat = 96
+    /// Longer words, addresses and paths break inside the cell.
+    static let maximumUnbreakableWidth: CGFloat = 160
+    /// A column of a table that scrolls sideways wraps at this width.
+    static let scrollingColumnWidth: CGFloat = 280
+    /// Room under a sideways-scrolling table for a scroll bar that takes space.
+    @MainActor static let scrollerAllowance = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+
+    /// The widths for a table given `available` points, or its narrowest
+    /// widths when no width is given. Never less than `minimum`, so a table
+    /// whose minimum is wider than `available` is wider than it.
+    static func columnWidths(minimum: [CGFloat], natural: [CGFloat], available: CGFloat?) -> [CGFloat] {
+        let minimum = zip(minimum, natural).map { minimum, natural in
+            natural > narrowestWrappingColumnWidth ? max(minimum, narrowestWrappingColumnWidth) : min(minimum, natural)
+        }
+        guard let available, available.isFinite else { return minimum }
+        let naturalTotal = natural.reduce(0, +)
+        if naturalTotal <= available { return natural }
+        guard minimum.reduce(0, +) < available else { return minimum }
+        func widths(upTo limit: CGFloat) -> [CGFloat] {
+            zip(minimum, natural).map { min($1, max($0, limit)) }
+        }
+        var low: CGFloat = 0, high = natural.max() ?? 0
+        for _ in 0..<40 {
+            let limit = (low + high) / 2
+            if widths(upTo: limit).reduce(0, +) <= available { low = limit } else { high = limit }
+        }
+        return widths(upTo: low).map { floor($0 + 0.01) }
+    }
+
+    /// The widths of a table that scrolls: one line where that is short
+    /// enough, readable wrapped columns otherwise.
+    static func scrollingColumnWidths(minimum: [CGFloat], natural: [CGFloat]) -> [CGFloat] {
+        zip(minimum, natural).map { minimum, natural in
+            min(natural, max(minimum, scrollingColumnWidth))
+        }
+    }
+
+    /// The narrowest width a cell can take without breaking a word, padding
+    /// included. Text without spaces between its words (Chinese, Japanese)
+    /// may break between any two characters.
+    static func minimumCellWidth(_ text: String) -> CGFloat {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        guard let longest = words.max(by: { $0.count < $1.count }) else { return 0 }
+        let size = NSFont.preferredFont(forTextStyle: .callout).pointSize
+        let font = longest.contains("`")
+            ? NSFont.monospacedSystemFont(ofSize: size, weight: .semibold)
+            : NSFont.systemFont(ofSize: size, weight: .semibold)
+        let unbreakable = longest.unicodeScalars.contains(where: { $0.properties.isIdeographic })
+            ? String(longest.prefix(2)) : String(longest)
+        let width = ceil((unbreakable as NSString).size(withAttributes: [.font: font]).width)
+        return min(maximumUnbreakableWidth, max(minimumColumnWidth, width + 2 * cellHorizontalPadding + 2))
+    }
+}
+
+enum MarkdownTableSlot: Equatable {
+    case row(Int)
+    case cell(row: Int, column: Int)
+}
+
+struct MarkdownTableSlotKey: LayoutValueKey {
+    static let defaultValue = MarkdownTableSlot.row(0)
+}
+
+struct MarkdownTableMinimumWidthKey: LayoutValueKey {
+    static let defaultValue: CGFloat = 0
+}
+
+/// Places a table's row backgrounds and cells. Its size follows only from the
+/// width it is offered, so a lazy transcript measures it once and right.
+struct MarkdownTableLayout: Layout {
+    let columns: Int
+    /// Takes the offered width; otherwise the table scrolls and sets its own.
+    let fitsProposedWidth: Bool
+
+    struct Cache {
+        var minimum: [CGFloat]
+        var natural: [CGFloat]
+        var measured: (width: CGFloat?, columns: [CGFloat], rows: [CGFloat])?
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        var minimum = Array(repeating: CGFloat(0), count: columns)
+        var natural = minimum
+        for subview in subviews {
+            guard case let .cell(_, column) = subview[MarkdownTableSlotKey.self], column < columns else { continue }
+            natural[column] = max(natural[column], ceil(subview.sizeThatFits(.unspecified).width))
+            minimum[column] = max(minimum[column], subview[MarkdownTableMinimumWidthKey.self])
+        }
+        return Cache(minimum: minimum, natural: natural)
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache = makeCache(subviews: subviews)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let (widths, heights) = measure(proposal.width, subviews: subviews, cache: &cache)
+        return CGSize(width: widths.reduce(0, +), height: heights.reduce(0, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let (widths, heights) = measure(proposal.width, subviews: subviews, cache: &cache)
+        var lefts: [CGFloat] = [bounds.minX]
+        for width in widths.dropLast() { lefts.append(lefts[lefts.count - 1] + width) }
+        var tops: [CGFloat] = [bounds.minY]
+        for height in heights.dropLast() { tops.append(tops[tops.count - 1] + height) }
+        let total = widths.reduce(0, +)
+        for subview in subviews {
+            switch subview[MarkdownTableSlotKey.self] {
+            case .row(let row) where row < heights.count:
+                subview.place(at: CGPoint(x: bounds.minX, y: tops[row]), anchor: .topLeading,
+                              proposal: ProposedViewSize(width: total, height: heights[row]))
+            case .cell(let row, let column) where row < heights.count && column < widths.count:
+                subview.place(at: CGPoint(x: lefts[column], y: tops[row]), anchor: .topLeading,
+                              proposal: ProposedViewSize(width: widths[column], height: nil))
+            default:
+                subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY), proposal: .zero)
+            }
+        }
+    }
+
+    private func measure(_ offered: CGFloat?, subviews: Subviews, cache: inout Cache) -> ([CGFloat], [CGFloat]) {
+        let available = fitsProposedWidth ? offered : nil
+        if let measured = cache.measured, measured.width == available { return (measured.columns, measured.rows) }
+        let widths = fitsProposedWidth
+            ? MarkdownTableLayoutPolicy.columnWidths(minimum: cache.minimum, natural: cache.natural, available: available)
+            : MarkdownTableLayoutPolicy.scrollingColumnWidths(minimum: cache.minimum, natural: cache.natural)
+        var heights: [CGFloat] = []
+        for subview in subviews {
+            guard case let .cell(row, column) = subview[MarkdownTableSlotKey.self], column < widths.count else { continue }
+            while heights.count <= row { heights.append(0) }
+            let height = subview.sizeThatFits(ProposedViewSize(width: widths[column], height: nil)).height
+            heights[row] = max(heights[row], ceil(height))
+        }
+        cache.measured = (available, widths, heights)
+        return (widths, heights)
     }
 }
 
@@ -3459,18 +3721,17 @@ struct MarkdownText: View {
         CodeBlockView(code: code, language: language, projectPath: projectPath)
     }
 
+    /// The table at the width it needs, up to the width it is given; a table
+    /// that cannot fit even with wrapped cells scrolls sideways, header and
+    /// all rows kept whole.
     private func markdownTable(_ table: MarkdownTableBlock) -> some View {
-        ScrollView(.horizontal) {
-            VStack(alignment: .leading, spacing: 0) {
-                tableRow(table.headers, isHeader: true, isShaded: false)
-                ForEach(table.rows.indices, id: \.self) { rowIndex in
-                    tableRow(
-                        table.rows[rowIndex],
-                        isHeader: false,
-                        isShaded: rowIndex.isMultiple(of: 2) == false
-                    )
-                }
+        ViewThatFits(in: .horizontal) {
+            tableGrid(table, fitsProposedWidth: true)
+            ScrollView(.horizontal) {
+                tableGrid(table, fitsProposedWidth: false)
+                    .padding(.bottom, MarkdownTableLayoutPolicy.scrollerAllowance)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .background(LLMiniUI.field)
         .clipShape(RoundedRectangle(cornerRadius: LLMiniUI.Radius.md, style: .continuous))
@@ -3480,50 +3741,53 @@ struct MarkdownText: View {
         }
     }
 
-    private func tableRow(
-        _ values: [String],
-        isHeader: Bool,
-        isShaded: Bool
-    ) -> some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(values.indices, id: \.self) { column in
-                linked(attributed(values[column]))
-                    .font(isHeader ? .callout.weight(.semibold) : .callout)
-                    .textSelection(.enabled)
-                    .multilineTextAlignment(.leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, isHeader ? 7 : 6)
-                    .frame(
-                        width: tableColumnWidth(
-                            column: column,
-                            count: values.count
-                        ),
-                        alignment: .topLeading
-                    )
+    private func tableGrid(_ table: MarkdownTableBlock, fitsProposedWidth: Bool) -> some View {
+        let rows = [table.headers] + table.rows
+        return MarkdownTableLayout(columns: table.headers.count, fitsProposedWidth: fitsProposedWidth) {
+            ForEach(rows.indices, id: \.self) { row in
+                Rectangle()
+                    .fill(row == 0 ? LLMiniUI.control : (row.isMultiple(of: 2) ? LLMiniUI.field : .clear))
+                    .overlay(alignment: .bottom) {
+                        Rectangle()
+                            .fill(LLMiniUI.line)
+                            .frame(height: 0.5)
+                    }
+                    .layoutValue(key: MarkdownTableSlotKey.self, value: .row(row))
+                ForEach(rows[row].indices, id: \.self) { column in
+                    tableCell(rows[row][column], isHeader: row == 0, alignment: table.alignments[column])
+                        .layoutValue(key: MarkdownTableSlotKey.self, value: .cell(row: row, column: column))
+                }
             }
-        }
-        .background(
-            isHeader
-                ? LLMiniUI.control
-                : (isShaded ? LLMiniUI.field : .clear)
-        )
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(LLMiniUI.line)
-                .frame(height: 0.5)
         }
     }
 
-    private func tableColumnWidth(column: Int, count: Int) -> CGFloat {
-        if count == 2 {
-            return column == 0 ? 150 : 480
+    private func tableCell(
+        _ value: String,
+        isHeader: Bool,
+        alignment: MarkdownTableBlock.Alignment
+    ) -> some View {
+        let text = attributed(value)
+        let textAlignment: TextAlignment = switch alignment {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
         }
-        if count == 3 {
-            if column == 0 { return 52 }
-            if column == 1 { return 190 }
-            return 440
+        let frameAlignment: SwiftUI.Alignment = switch alignment {
+        case .leading: .topLeading
+        case .center: .top
+        case .trailing: .topTrailing
         }
-        return 190
+        return linked(text)
+            .font(isHeader ? .callout.weight(.semibold) : .callout)
+            .textSelection(.enabled)
+            .multilineTextAlignment(textAlignment)
+            .padding(.horizontal, MarkdownTableLayoutPolicy.cellHorizontalPadding)
+            .padding(.vertical, isHeader ? 7 : 6)
+            .frame(maxWidth: .infinity, alignment: frameAlignment)
+            .layoutValue(
+                key: MarkdownTableMinimumWidthKey.self,
+                value: MarkdownTableLayoutPolicy.minimumCellWidth(String(text.characters))
+            )
     }
 
     private func headingFont(level: Int) -> Font {

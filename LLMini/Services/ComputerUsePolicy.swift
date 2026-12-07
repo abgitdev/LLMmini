@@ -254,6 +254,8 @@ enum ComputerAppBrowserPage {
             .filter { !$0.isEmpty } + [viewNotice, "Page: \(title)", "URL: \(url)"]
         if let notice = lines.first(where: { $0.hasPrefix("[Native application snapshot:") }) { output.append(notice) }
         if let notice = lines.first(where: { $0.hasPrefix("[Element no longer exists") }) { output.append(notice) }
+        // Follows the observation; ahead of the bounded page it cannot be cut off.
+        if let hint = lines.first(where: { $0.hasPrefix(OpenComputerAppNativeSession.commandKeyHintPrefix) }) { output.append(hint) }
         if let scroll = lines[..<webIndex].reversed().compactMap(entry).first(where: {
             $0.content == "scroll area" || $0.content.hasPrefix("AXScrollArea") || $0.content.hasPrefix("scroll area ")
         }) {

@@ -1,5 +1,6 @@
 import Darwin
 import CoreFoundation
+import CryptoKit
 import Foundation
 import MLXLLM
 import MLXLMCommon
@@ -23,17 +24,56 @@ struct GGUFValidatedMetadata: Sendable {
     let identity: RegularFileIdentity
     let payloadOffset: UInt64
     let payloadBytes: UInt64
+    /// Unpadded bytes of the tensors outside the NextN blocks: the weights
+    /// llama.cpp counts for this file without alignment or draft layers.
+    let trunkTensorBytes: UInt64
+    let tensorCount: UInt64
     let allocationBytes: UInt64
     let splitCount: UInt16?
     let splitNumber: UInt16?
+    let architecture: String?
+    let perLayerEmbeddingBytes: UInt64
     let projectorVision: Bool
     let projectorAudio: Bool
+    /// The trained next-token (NextN/MTP) blocks this file describes, read
+    /// from `<architecture>.*` metadata and the tensor directory, never from
+    /// a file name. Only the first part of a split carries the metadata.
+    struct NextN: Equatable, Sendable {
+        var blockCount: UInt64?
+        var layers: UInt64 = 0
+        var embeddingLength: UInt64?
+        var tensorCount: UInt64 = 0
+        var tensorBytes: UInt64 = 0
+        /// Tensors of blocks below `blockCount - layers`: the model trunk.
+        var trunkTensorCount: UInt64 = 0
+        /// Byte range of the `tokenizer.ggml.tokens` value inside `bytes`.
+        var vocabularyRange: Range<Int>?
+    }
+    let nextN: NextN
 
     private init(bytes: Data, identity: RegularFileIdentity, payloadOffset: UInt64, payloadBytes: UInt64,
-                 allocationBytes: UInt64, splitCount: UInt16?, splitNumber: UInt16?, projectorVision: Bool, projectorAudio: Bool) {
+                 trunkTensorBytes: UInt64, tensorCount: UInt64, allocationBytes: UInt64, splitCount: UInt16?, splitNumber: UInt16?,
+                 architecture: String?, perLayerEmbeddingBytes: UInt64, projectorVision: Bool, projectorAudio: Bool,
+                 nextN: NextN) {
         self.bytes = bytes; self.identity = identity; self.payloadOffset = payloadOffset; self.payloadBytes = payloadBytes
+        self.trunkTensorBytes = trunkTensorBytes; self.tensorCount = tensorCount
         self.allocationBytes = allocationBytes; self.splitCount = splitCount; self.splitNumber = splitNumber
+        self.architecture = architecture; self.perLayerEmbeddingBytes = perLayerEmbeddingBytes
         self.projectorVision = projectorVision; self.projectorAudio = projectorAudio
+        self.nextN = nextN
+    }
+
+    /// A standalone trained head: declared NextN blocks, their tensors, and
+    /// no trunk block. Such a file can never be a model or a model's shard.
+    var isNextNHeadOnly: Bool {
+        architecture != nil && splitCount == nil && nextN.layers > 0 && nextN.tensorCount > 0
+            && nextN.trunkTensorCount == 0
+    }
+
+    /// SHA-256 of the vocabulary's token strings as stored on disk.
+    var vocabularyDigest: Data? {
+        guard let range = nextN.vocabularyRange, range.lowerBound >= 0, range.upperBound <= bytes.count else { return nil }
+        return Data(SHA256.hash(data: bytes[range]))
     }
 
     static func validateAggregate(_ files: [Self]) throws {
@@ -72,13 +112,19 @@ struct GGUFValidatedMetadata: Sendable {
         var names = Set<Data>()
         var alignment: UInt64 = 32
         var splitCount: UInt16?, splitNumber: UInt16?
+        var architecture: String?
         var projectorVision = false, projectorAudio = false
+        var nextN = NextN()
+        var shapeValues: [Data: UInt64] = [:]
+        let shapeSuffixes = [".block_count", ".nextn_predict_layers", ".embedding_length"].map { Data($0.utf8) }
         for _ in 0..<keys {
             try Task.checkCancellation()
             let key = try reader.string()
             guard !key.isEmpty, !key.contains(0), names.insert(key).inserted else { throw Failure.grammar }
             let type = try reader.integer(4)
-            if key == Data("general.alignment".utf8) {
+            if key == Data("general.architecture".utf8), type == 8 {
+                architecture = String(data: try reader.string(), encoding: .utf8)
+            } else if key == Data("general.alignment".utf8) {
                 guard type == 4 else { throw Failure.grammar }
                 alignment = try reader.integer(4)
                 guard alignment > 0, alignment & (alignment - 1) == 0 else { throw Failure.grammar }
@@ -91,12 +137,25 @@ struct GGUFValidatedMetadata: Sendable {
                 guard type == 7 else { throw Failure.grammar }
                 let value = try reader.integer(1) != 0
                 if key == Data("clip.has_vision_encoder".utf8) { projectorVision = value } else { projectorAudio = value }
+            } else if [4, 5, 10, 11].contains(type), shapeSuffixes.contains(where: { key.count > $0.count && key.suffix($0.count) == $0 }) {
+                shapeValues[key] = try reader.integer(type == 4 || type == 5 ? 4 : 8)
+            } else if key == Data("tokenizer.ggml.tokens".utf8) {
+                let start = reader.bytes.count
+                try reader.value(type: type)
+                nextN.vocabularyRange = start..<reader.bytes.count
             } else { try reader.value(type: type) }
         }
+        if let architecture {
+            nextN.blockCount = shapeValues[Data("\(architecture).block_count".utf8)]
+            nextN.layers = shapeValues[Data("\(architecture).nextn_predict_layers".utf8)] ?? 0
+            nextN.embeddingLength = shapeValues[Data("\(architecture).embedding_length".utf8)]
+        }
+        shapeValues.removeAll()
+        let trunkBlocks = nextN.blockCount.map { $0 > nextN.layers ? $0 - nextN.layers : 0 }
         guard (splitCount == nil) == (splitNumber == nil),
               splitCount.map({ splitNumber! < $0 }) ?? true else { throw Failure.grammar }
         names.removeAll(keepingCapacity: false)
-        var payload: UInt64 = 0, requiredPayload: UInt64 = 0
+        var payload: UInt64 = 0, requiredPayload: UInt64 = 0, perLayerEmbeddingBytes: UInt64 = 0, trunkBytes: UInt64 = 0
         for _ in 0..<tensors {
             try Task.checkCancellation()
             let name = try reader.string(maximum: 63)
@@ -129,16 +188,30 @@ struct GGUFValidatedMetadata: Sendable {
             guard try reader.integer(8) == payload else { throw Failure.grammar }
             requiredPayload = try add(payload, count)
             payload = try add(payload, padded(count, alignment: alignment))
+            if name == Data("per_layer_token_embd.weight".utf8) { perLayerEmbeddingBytes = count }
+            if name.range(of: Data(".nextn.".utf8)) != nil {
+                nextN.tensorCount += 1
+                nextN.tensorBytes = try add(nextN.tensorBytes, count)
+                continue
+            }
+            trunkBytes = try add(trunkBytes, count)
+            if let trunkBlocks, name.starts(with: Data("blk.".utf8)),
+               let block = UInt64(String(decoding: name.dropFirst(4).prefix { $0 != UInt8(ascii: ".") }, as: UTF8.self)),
+               block < trunkBlocks {
+                nextN.trunkTensorCount += 1
+            }
         }
         let offset = tensors == 0 ? UInt64(reader.bytes.count) : try padded(UInt64(reader.bytes.count), alignment: alignment)
         if offset > UInt64(reader.bytes.count) { _ = try reader.take(offset - UInt64(reader.bytes.count)) }
         // Native tensor loading reads the actual last tensor, with no required
         // trailing alignment padding. Inter-tensor offsets still include it.
-        if requirePayload, try add(offset, requiredPayload) > UInt64(identity.size) { throw Failure.truncated }
+        let payloadFits = try add(offset, requiredPayload) <= UInt64(identity.size)
+        if requirePayload, !payloadFits { throw Failure.truncated }
         guard try BoundedFileReader.identity(fileDescriptor: descriptor) == identity else { throw Failure.changed }
         return Self(bytes: reader.bytes, identity: identity, payloadOffset: offset, payloadBytes: payload,
-            allocationBytes: reader.allocation, splitCount: splitCount, splitNumber: splitNumber,
-            projectorVision: projectorVision, projectorAudio: projectorAudio)
+            trunkTensorBytes: trunkBytes, tensorCount: tensors, allocationBytes: reader.allocation, splitCount: splitCount, splitNumber: splitNumber,
+            architecture: architecture, perLayerEmbeddingBytes: payloadFits ? perLayerEmbeddingBytes : 0,
+            projectorVision: projectorVision, projectorAudio: projectorAudio, nextN: nextN)
     }
 
     func nativeContext() throws -> OpaquePointer {
@@ -236,12 +309,31 @@ struct GGUFValidatedMetadata: Sendable {
 /// Keeps validated split descriptors alive until the synchronous native loader
 /// returns. All shards are typed and aggregate-budgeted before native entry.
 final class GGUFValidatedFiles {
+    static func isProjector(_ url: URL) -> Bool {
+        url.lastPathComponent.lowercased().contains("mmproj")
+    }
+
+    /// Standalone trained-head files among a package's GGUF files, recognized
+    /// by their metadata (`GGUFValidatedMetadata.isNextNHeadOnly`). A package
+    /// with one non-projector GGUF file has no sidecar to look for.
+    static func nextNHeadFiles(among urls: [URL]) -> Set<URL> {
+        let candidates = urls.filter { $0.pathExtension.lowercased() == "gguf" && !isProjector($0) }
+        guard candidates.count > 1 else { return [] }
+        return Set(candidates.filter { (try? GGUFValidatedMetadata.read(at: $0))?.isNextNHeadOnly == true })
+    }
+
     struct File {
         let url: URL
         let descriptor: Int32
         let metadata: GGUFValidatedMetadata
     }
     private(set) var files: [File] = []
+    var mappedEmbeddingBytes: UInt64 {
+        guard let primary = files.first?.metadata else { return 0 }
+        let sizes = files.map { $0.metadata.perLayerEmbeddingBytes }.filter { $0 > 0 }
+        guard sizes.count == 1 else { return 0 }
+        return GGUFLoadPolicy.mappedEmbeddingBytes(architecture: primary.architecture, tableBytes: sizes[0])
+    }
     private init() {}
     deinit { for file in files { Darwin.close(file.descriptor) } }
 
@@ -273,9 +365,10 @@ final class GGUFValidatedFiles {
         let standardName = prefix != primary.deletingPathExtension().lastPathComponent
         let urls = try candidates ?? FileManager.default.contentsOfDirectory(at: primary.deletingLastPathComponent(), includingPropertiesForKeys: nil)
         for url in urls.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) where url != primary
-            && url.pathExtension.lowercased() == "gguf" && !url.lastPathComponent.lowercased().contains("mmproj") {
+            && url.pathExtension.lowercased() == "gguf" && !isProjector(url) {
             try Task.checkCancellation()
             if standardName, !url.lastPathComponent.hasPrefix(prefix + "-") { continue }
+            if (try? GGUFValidatedMetadata.read(at: url))?.isNextNHeadOnly == true { continue }
             let file = try append(url)
             guard file.metadata.splitCount == UInt16(count), let index = file.metadata.splitNumber,
                   Int(index) < count, ordered[index] == nil else { throw GGUFValidatedMetadata.Failure.grammar }
@@ -688,8 +781,9 @@ enum ModelPackageProbe {
         let shardIndexes = shardIndexCandidates.filter {
             $0.lastPathComponent.hasSuffix(".safetensors.index.json")
         }
+        let nextNHeads = GGUFValidatedFiles.nextNHeadFiles(among: entries)
         let ggufWeights = entries.filter {
-            $0.pathExtension.lowercased() == "gguf"
+            $0.pathExtension.lowercased() == "gguf" && !nextNHeads.contains($0)
         }
         // A loose downloader file must not turn a library root into a model
         // and hide its children. Part-only packages qualify through their
@@ -713,6 +807,7 @@ enum ModelPackageProbe {
         var weightLayout: ModelWeightLayout?
         var ggufHeader: GGUFHeaderSummary?
         var tensorNames = Set<String>()
+        var ngramTableBytes: UInt64 = 0
         var sizeBytes: Int64 = 0
         var metadataBytes = 0
 
@@ -802,7 +897,8 @@ enum ModelPackageProbe {
                 layout: &weightLayout,
                 sizeBytes: &sizeBytes,
                 metadataBytes: &metadataBytes,
-                tensorNames: &tensorNames
+                tensorNames: &tensorNames,
+                ngramTableBytes: &ngramTableBytes
             )
             // Inspect validated header names, never filenames or tensor payloads.
             // An optional head alone is not a complete base-model checkpoint.
@@ -936,7 +1032,9 @@ enum ModelPackageProbe {
             isModelPackage: isModelPackage,
             samplingMetadata: sampling,
             preparedMetadata: .prepare(at: canonicalURL, format: format,
-                configuration: configurationData, configurationIdentity: configurationIdentity, ggufFiles: ggufWeights, allowCompatibilityRead: false),
+                configuration: configurationData, configurationIdentity: configurationIdentity, ggufFiles: ggufWeights, allowCompatibilityRead: false,
+                diskBackedTableBytes: MLXDiskBackedTables.onDiskBytes(architecture: inspection.architecture,
+                                                                     tableBytes: ngramTableBytes)),
             mtpCapability: mtpCapability
         )
     }
@@ -948,11 +1046,11 @@ enum ModelPackageProbe {
         let entries = try immediateEntries(in: root.url)
         let names = Dictionary(entries.map { ($0.lastPathComponent, $0) }, uniquingKeysWith: { a, _ in a })
         var reasons = try auditPackageTree(at: root.url)
-        var layout: ModelWeightLayout?, bytes: Int64 = 0, metadataBytes = 0, tensors = Set<String>()
+        var layout: ModelWeightLayout?, bytes: Int64 = 0, metadataBytes = 0, tensors = Set<String>(), tables: UInt64 = 0
         inspectSafetensors(files: entries.filter { $0.pathExtension == "safetensors" },
             shardIndexes: entries.filter { $0.lastPathComponent.hasSuffix(".safetensors.index.json") },
             entriesByName: names, reasons: &reasons, layout: &layout, sizeBytes: &bytes,
-            metadataBytes: &metadataBytes, tensorNames: &tensors)
+            metadataBytes: &metadataBytes, tensorNames: &tensors, ngramTableBytes: &tables)
         func object(_ relative: String, maximum: Int) throws -> [String: Any] {
             let policy = WorkspacePathPolicy(rootURL: root.url)
             let snapshot = try policy.readFile(at: relative, maximumBytes: maximum)
@@ -984,8 +1082,17 @@ enum ModelPackageProbe {
         layout: inout ModelWeightLayout?,
         sizeBytes: inout Int64,
         metadataBytes: inout Int,
-        tensorNames: inout Set<String>
+        tensorNames: inout Set<String>,
+        ngramTableBytes: inout UInt64
     ) {
+        var tables: UInt64 = 0
+        defer { ngramTableBytes = tables }
+        func tableBytes(_ header: SafetensorsHeader) -> UInt64 {
+            header.tensors.reduce(0) { total, tensor in
+                guard MLXDiskBackedTables.isNGramTable(tensor.name), tensor.descriptor.dataOffsets.count == 2 else { return total }
+                return ModelLoadMemory.add(total, tensor.descriptor.dataOffsets[1] - tensor.descriptor.dataOffsets[0])
+            }
+        }
         guard !files.isEmpty || !shardIndexes.isEmpty else {
             append(.missingWeights, to: &reasons)
             return
@@ -1068,6 +1175,7 @@ enum ModelPackageProbe {
                     metadataBytes: &metadataBytes,
                     onValidated: { header in
                         validatedTensorNames[shardName] = Set(header.tensors.map(\.name))
+                        tables = ModelLoadMemory.add(tables, tableBytes(header))
                     }
                 )
             }
@@ -1094,7 +1202,10 @@ enum ModelPackageProbe {
                     reasons: &reasons,
                     sizeBytes: &sizeBytes,
                     metadataBytes: &metadataBytes,
-                    onValidated: { validatedNames = Set($0.tensors.map(\.name)) }
+                    onValidated: {
+                        validatedNames = Set($0.tensors.map(\.name))
+                        tables = ModelLoadMemory.add(tables, tableBytes($0))
+                    }
                 )
                 duplicates.formUnion(tensorNames.intersection(validatedNames))
                 tensorNames.formUnion(validatedNames)
@@ -1120,7 +1231,10 @@ enum ModelPackageProbe {
             reasons: &reasons,
             sizeBytes: &sizeBytes,
             metadataBytes: &metadataBytes,
-            onValidated: { validatedNames = Set($0.tensors.map(\.name)) }
+            onValidated: {
+                validatedNames = Set($0.tensors.map(\.name))
+                tables = ModelLoadMemory.add(tables, tableBytes($0))
+            }
         )
         tensorNames.formUnion(validatedNames)
     }
@@ -1291,7 +1405,8 @@ enum ModelPackageProbe {
         headerSummary: inout GGUFHeaderSummary?
     ) {
         let sortedFiles = files.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        layout = .gguf(sortedFiles.map(\.lastPathComponent))
+        let mainFiles = sortedFiles.filter { !GGUFValidatedFiles.isProjector($0) }
+        layout = .gguf((mainFiles.isEmpty ? sortedFiles : mainFiles).map(\.lastPathComponent))
         let inspectionOrder = sortedFiles.sorted { lhs, rhs in
             let lhsIsProjector = lhs.lastPathComponent.lowercased().contains("mmproj")
             let rhsIsProjector = rhs.lastPathComponent.lowercased().contains("mmproj")
@@ -1347,8 +1462,17 @@ enum ModelPackageProbe {
                     continue
                 }
 
-                let tensorCount = littleEndianUInt64(header, offset: 8)
+                var tensorCount = littleEndianUInt64(header, offset: 8)
                 let metadataCount = littleEndianUInt64(header, offset: 16)
+                if tensorCount == 0,
+                   let root = try? GGUFValidatedMetadata.read(descriptor: handle.fileDescriptor),
+                   root.splitNumber == 0, (root.splitCount ?? 1) > 1,
+                   let split = try? GGUFValidatedFiles.open(primary: file, candidates: files),
+                   split.files[0].metadata.identity == root.identity {
+                    // A complete split can store vocabulary and metadata in
+                    // part zero and all tensor payloads in the later parts.
+                    tensorCount = split.files.reduce(0) { $0 + $1.metadata.tensorCount }
+                }
                 var validCounts = true
                 if tensorCount == 0 {
                     append(.zeroGGUFTensorCount(label), to: &reasons)
@@ -1433,8 +1557,15 @@ enum ModelPackageProbe {
         case .failure: return .unknown
         }
         defer { try? opened.handle.close() }
-        guard let validated = try? GGUFValidatedMetadata.read(descriptor: opened.handle.fileDescriptor),
-              let context = try? validated.nativeContext() else { return .unknown }
+        guard let selected = try? GGUFValidatedMetadata.read(descriptor: opened.handle.fileDescriptor) else { return .unknown }
+        let validated: GGUFValidatedMetadata
+        if (selected.splitCount ?? 1) > 1 {
+            guard let split = try? GGUFValidatedFiles.open(primary: primary, candidates: files) else { return .unknown }
+            validated = split.files[0].metadata
+        } else {
+            validated = selected
+        }
+        guard let context = try? validated.nativeContext() else { return .unknown }
         defer { gguf_free(context) }
 
         func stringValue(_ key: String) -> String? {
@@ -2233,17 +2364,26 @@ enum ModelPackageProbe {
                 if ["processor_config.json", "preprocessor_config.json"].contains(
                     specification.name
                 ) {
-                    guard let processorClass = dictionary["processor_class"] as? String else {
-                        append(.malformedRuntimeMetadata(specification.name), to: &reasons)
-                        continue
-                    }
-                    let trimmedClass = processorClass.trimmingCharacters(
-                        in: .whitespacesAndNewlines
-                    )
-                    guard !trimmedClass.isEmpty, processorClass == trimmedClass
-                    else {
-                        append(.malformedRuntimeMetadata(specification.name), to: &reasons)
-                        continue
+                    let processorClass: String
+                    if dictionary["processor_class"] == nil,
+                       let implied = ModelProcessorConfigurationAdapter.impliedProcessorClass(
+                           architecture: architecture
+                       ) {
+                        processorClass = implied
+                    } else {
+                        guard let declared = dictionary["processor_class"] as? String else {
+                            append(.malformedRuntimeMetadata(specification.name), to: &reasons)
+                            continue
+                        }
+                        let trimmedClass = declared.trimmingCharacters(
+                            in: .whitespacesAndNewlines
+                        )
+                        guard !trimmedClass.isEmpty, declared == trimmedClass
+                        else {
+                            append(.malformedRuntimeMetadata(specification.name), to: &reasons)
+                            continue
+                        }
+                        processorClass = declared
                     }
                     let effectiveClass: String
                     switch architecture {
@@ -2267,7 +2407,8 @@ enum ModelPackageProbe {
                         append(.malformedRuntimeMetadata(specification.name), to: &reasons)
                         continue
                     }
-                    if videoCapableProcessorClasses.contains(effectiveClass) {
+                    if videoCapableProcessorClasses.contains(effectiveClass),
+                       !imageOnlyArchitectures.contains(architecture ?? "") {
                         // Qwen processors require the matching model token,
                         // while SmolVLM's validated processor configuration
                         // carries its own explicit video sampling contract.
@@ -2487,6 +2628,7 @@ enum ModelPackageProbe {
         let hasResponses = template.contains("tool_response")
             || template.contains("role'] == 'tool")
             || template.contains("role\"] == \"tool")
+            || template.contains("<|im_start|>tool")
         return (hasDefinitions && hasCalls && hasResponses) || HarmonyToolProtocol.supports(template: template)
             || InklingToolProtocol.supports(template: template)
     }
@@ -2494,7 +2636,8 @@ enum ModelPackageProbe {
     /// Some Qwen-family templates express tool calls entirely with literal
     /// XML-like delimiters and therefore need no dedicated tokenizer fields.
     /// Require both directions plus a function envelope so a prose mention of
-    /// "tool_call" cannot accidentally enable Agent mode.
+    /// "tool_call" cannot accidentally enable Agent mode. Qwen4 returns results
+    /// in a `tool` turn instead of `<tool_response>`.
     private static func templateDeclaresLiteralToolProtocol(
         _ template: String
     ) -> Bool {
@@ -2502,6 +2645,8 @@ enum ModelPackageProbe {
             && template.contains("<tool_response>")
             && (template.contains("<function=")
                 || template.contains("tool_call.function")))
+            || (template.contains("<tool_call>") && template.contains("<|im_start|>tool")
+                && template.contains("<function=") && template.contains("<parameter="))
             || templateDeclaresFunctionXMLToolCalls(template)
     }
 
@@ -3393,7 +3538,7 @@ enum ModelPackageProbe {
         "CohereTokenizer", "DistilbertTokenizer", "DistilBertTokenizer",
         "FalconTokenizer", "GemmaTokenizer", "GPT2Tokenizer", "LlamaTokenizer",
         "RobertaTokenizer", "T5Tokenizer", "TokenizersBackend",
-        "PreTrainedTokenizer", "Qwen2Tokenizer", "WhisperTokenizer",
+        "PreTrainedTokenizer", "Qwen2Tokenizer", "Qwen3_5Tokenizer", "WhisperTokenizer",
         "XLMRobertaTokenizer", "Xlm-RobertaTokenizer",
     ]
 
@@ -3412,6 +3557,10 @@ enum ModelPackageProbe {
         "FastVLMProcessor", "PixtralProcessor", "Mistral3Processor",
         "Lfm2VlProcessor", "Glm46VProcessor",
     ]
+
+    /// Their Qwen 3 VL processor could decode video, but these conversions
+    /// state that video input is not supported.
+    private static let imageOnlyArchitectures: Set<String> = ["qwen4_moe"]
 
     /// Processors in the pinned MLX runtime whose `prepare(input:)` path
     /// actually decodes `UserInput.Video` into temporal vision features.
@@ -3694,6 +3843,12 @@ enum ModelConfigurationRuntimeAdapter {
 /// flat image processor schema. Normalize only the known Qwen 3 VL shape and
 /// leave every other package byte-for-byte unchanged.
 enum ModelProcessorConfigurationAdapter {
+    /// mlx-community Qwen4 conversions omit `processor_class`; the runtime
+    /// selects the Qwen 3 VL processor for this model type.
+    static func impliedProcessorClass(architecture: String?) -> String? {
+        architecture == "qwen4_moe" ? "Qwen3VLProcessor" : nil
+    }
+
     static func runtimeData(
         processorClass: String,
         dictionary: [String: Any],

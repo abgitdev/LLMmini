@@ -1,4 +1,5 @@
 import Foundation
+import os
 import AppKit
 import SwiftUI
 import SwiftData
@@ -1465,6 +1466,48 @@ extension ContextInspectionTests {
             let failedSetup = timing.advance()
             recorder.recordWallTime(failedSetup, passID: id)
             XCTAssertEqual(recorder.snapshot.passes.first?.wallTime, original)
+        }
+    }
+
+    func testCompactionPassOwnsItsWallIntervalSoPassesAddUpToTheRun() async throws {
+        let now = OSAllocatedUnfairLock(initialState: 1_000.0)
+        try await AgentPassWallClock.$nowForTesting.withValue({ now.withLock { $0 } }) {
+            let recorder = ContextInspectionRecorder(runID: UUID(), threadID: UUID())
+            let timing = AgentPassTiming()
+            try await AgentPassTimingScope.$current.withValue(timing) {
+                let compaction = recorder.begin(backend: "MLX")
+                now.withLock { $0 += 26 }
+                recorder.finishWallInterval(timing, passID: compaction)
+                // A second call, or one for a pass on another clock, changes nothing.
+                recorder.finishWallInterval(timing, passID: compaction)
+                recorder.finishWallInterval(timing, passID: UUID())
+                let answer = recorder.begin(backend: "MLX")
+                now.withLock { $0 += 210 }
+                recorder.recordWallTime(timing.advance(), passID: answer)
+                let walls = recorder.snapshot.passes.map(\.wallTime)
+                let first = try XCTUnwrap(walls.first ?? nil), second = try XCTUnwrap(walls.last ?? nil)
+                XCTAssertEqual(walls.count, 2)
+                XCTAssertNotEqual(first.intervalID, second.intervalID)
+                XCTAssertEqual(first.totalSeconds, 26, accuracy: 0.0001)
+                XCTAssertEqual(second.totalSeconds, 210, accuracy: 0.0001)
+            }
+        }
+    }
+
+    func testRunWithoutCompactionKeepsOneIntervalOnItsOnlyPass() async throws {
+        let now = OSAllocatedUnfairLock(initialState: 1_000.0)
+        try await AgentPassWallClock.$nowForTesting.withValue({ now.withLock { $0 } }) {
+            let recorder = ContextInspectionRecorder(runID: UUID(), threadID: UUID())
+            let timing = AgentPassTiming()
+            try await AgentPassTimingScope.$current.withValue(timing) {
+                let answer = recorder.begin(backend: "MLX")
+                now.withLock { $0 += 40 }
+                let wall = timing.advance()
+                recorder.recordWallTime(wall, passID: answer)
+                let recorded = try XCTUnwrap(recorder.snapshot.passes.first?.wallTime)
+                XCTAssertEqual(recorded, wall)
+                XCTAssertEqual(recorded.totalSeconds, 40, accuracy: 0.0001)
+            }
         }
     }
 

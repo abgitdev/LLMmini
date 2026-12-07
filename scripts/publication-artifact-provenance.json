@@ -37,9 +37,9 @@
   "Vendor/llama.framework/Versions/A/llama": {
     "license": "MIT (THIRD_PARTY_NOTICES.md)",
     "reason": "Locally built upstream library; binary metadata not independently verified.",
-    "sha256": "4ec180c4c88ad41eca79036a448b4050ba3cf1db66da0acdeb32fad5f0de5499",
-    "source": "https://github.com/ggml-org/llama.cpp/tree/9a278b02b83d476d7c9758c8c91e32392f896e66",
-    "version": "b12855; local build, see scripts/bootstrap-llama-framework.sh"
+    "sha256": "88b7cb32717e8b5c30d3ed09a48c2b7f80e8446e191de35c687e6c4b71c80647",
+    "source": "https://github.com/ggml-org/llama.cpp/tree/2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737",
+    "version": "b13024; local build, see scripts/bootstrap-llama-framework.sh"
   },
   "docs/images/tour.gif": {
     "license": "MIT (repository LICENSE)",

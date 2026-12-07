@@ -2,6 +2,7 @@ import Foundation
 import CoreFoundation
 import os
 import CryptoKit
+import MLXLMCommon
 
 enum ExternalModelLoaderDeclaration: Hashable, Sendable {
     case none
@@ -24,6 +25,8 @@ struct LoadedModelContext: Equatable, Sendable {
     let window: Int
     /// The saved or automatic choice when the load started; nil when not recorded.
     let requested: Int?
+    /// The GPU's working set, not system memory, held the window down.
+    var limitedByGPU = false
 
     /// What the model row shows: the loaded window, else the next load's choice.
     static func rowTokens(selected: Int, loaded: Self?) -> Int { loaded?.window ?? selected }
@@ -31,7 +34,43 @@ struct LoadedModelContext: Equatable, Sendable {
     /// One line for the context popover when the load ended below its choice.
     var reductionCaption: String? {
         guard let requested, window < requested else { return nil }
+        if limitedByGPU {
+            return String(localized: "Reduced from \(requested.formatted()): a larger window does not fit this Mac's GPU memory with this model.")
+        }
         return String(localized: "Loaded with \(window.formatted()) tokens: \(requested.formatted()) did not fit this Mac's memory.")
+    }
+}
+
+/// Qwen4 MoE's sixteen n-gram embedding tables (about 8.3 GiB of a 3-bit
+/// package) can stay on disk and be read per token. This is the one switch for
+/// that MLX load mode and for the memory accounting that assumes it.
+enum MLXDiskBackedTables {
+    static let keepsNGramTablesOnDisk = true
+#if DEBUG
+    nonisolated(unsafe) static var keepsNGramTablesOnDiskForTesting: Bool?
+#endif
+    static var isEnabled: Bool {
+#if DEBUG
+        if let keepsNGramTablesOnDiskForTesting { return keepsNGramTablesOnDiskForTesting }
+#endif
+        return keepsNGramTablesOnDisk
+    }
+    static let architectures: Set<String> = ["qwen4_moe", "qwen4_moe_text"]
+    /// The storage every MLX load asks the runtime for.
+    static var runtimeStorage: Qwen4ExpNGramTableStorage { isEnabled ? .disk : .memory }
+
+    /// `….ple_embedding.ngram_embedding.<head>.{weight,scales,biases}`
+    static func isNGramTable(_ tensorName: String) -> Bool {
+        let parts = tensorName.split(separator: ".")
+        guard parts.count >= 4, ["weight", "scales", "biases"].contains(parts[parts.count - 1]) else { return false }
+        return Int(parts[parts.count - 2]) != nil && parts[parts.count - 3] == "ngram_embedding"
+            && parts[parts.count - 4] == "ple_embedding"
+    }
+
+    static func onDiskBytes(architecture: String?, tableBytes: UInt64,
+                            enabled: Bool = isEnabled) -> UInt64 {
+        guard enabled, let architecture = architecture?.lowercased(), architectures.contains(architecture) else { return 0 }
+        return tableBytes
     }
 }
 
@@ -45,7 +84,18 @@ struct PreparedModelMetadata: Hashable, Sendable {
     var managedGeometry: ManagedModelMemoryPlan.PreparedGeometry?
     var kvPerToken: UInt64?
     var kvFixed: UInt64 = 0
+    /// Weight bytes that stay on disk and are read on demand: a GGUF's mapped
+    /// per-layer embedding table, or Qwen4 MoE's n-gram tables under MLX.
+    /// Memory accounting counts only the resident rest.
+    var diskBackedWeightBytes: UInt64 = 0
+    /// A trained GGUF head the runtime can draft with: nil without one, else
+    /// the weights it adds (0 when appended to the main file).
+    var ggufMTPHeadBytes: UInt64?
+    /// Unpadded tensor bytes of a GGUF model's primary shards, without inline
+    /// draft layers: what llama.cpp counts as weights.
+    var ggufWeightTensorBytes: UInt64?
     var attentionHeadCount: UInt64?
+    var sparseAttention: NativeMLXMemoryPlanner.SparseAttention?
     /// Discovery-time estimate; no package reads occur while drawing controls.
     var activeWeightFraction: Double = 1
     var loader: ExternalModelLoaderDeclaration = .none
@@ -56,8 +106,10 @@ struct PreparedModelMetadata: Hashable, Sendable {
 
     static func prepare(at package: URL, format: ModelPackageFormat, configuration: Data? = nil,
                         configurationIdentity: RegularFileIdentity? = nil,
-                        ggufFiles: [URL]? = nil, allowCompatibilityRead: Bool = true) -> Self {
+                        ggufFiles: [URL]? = nil, allowCompatibilityRead: Bool = true,
+                        diskBackedTableBytes: UInt64 = 0) -> Self {
         var result = Self()
+        if format == .mlxSafetensors { result.diskBackedWeightBytes = diskBackedTableBytes }
         let configURL = package.appendingPathComponent("config.json")
         ioObserver?("prepare")
         let snapshot: BoundedFileSnapshot?
@@ -74,6 +126,7 @@ struct PreparedModelMetadata: Hashable, Sendable {
                 let layout = ModelLoadMemory.kvLayout(config: config)
                 result.kvPerToken = layout?.perToken; result.kvFixed = layout?.fixed ?? 0
                 result.attentionHeadCount = ModelLoadMemory.attentionHeadCount(config: config)
+                result.sparseAttention = ModelLoadMemory.sparseAttention(config: config)
                 result.loader = .read(config: config)
                 result.activeWeightFraction = AgentModelSpeed.activeWeightFraction(config: config)
                 result.managedGeometry = ManagedModelMemoryPlan.preparedGeometry(config: config)
@@ -82,7 +135,11 @@ struct PreparedModelMetadata: Hashable, Sendable {
         if format == .gguf {
             let files = ggufFiles ?? ((try? FileManager.default.contentsOfDirectory(at: package,
                 includingPropertiesForKeys: [.fileSizeKey])) ?? [])
-            let primary = files.filter { $0.pathExtension.lowercased() == "gguf" && !$0.lastPathComponent.lowercased().contains("mmproj") }
+            let nextNHeads = GGUFValidatedFiles.nextNHeadFiles(among: files)
+            let primary = files.filter {
+                $0.pathExtension.lowercased() == "gguf"
+                    && !GGUFValidatedFiles.isProjector($0) && !nextNHeads.contains($0)
+            }
                 .sorted {
                     let a = (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
                     let b = (try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
@@ -92,9 +149,33 @@ struct PreparedModelMetadata: Hashable, Sendable {
                 result.configurationDigest = SHA256.hash(data: validated.bytes).map { String(format: "%02x", $0) }.joined()
                 result.sourceFilename = primary.lastPathComponent
                 result.configurationIdentity = validated.identity
+                let layoutMetadata: GGUFValidatedMetadata
+                let shards = (validated.splitCount ?? 1) > 1
+                    ? try? GGUFValidatedFiles.open(primary: primary, candidates: files) : nil
+                // Discovery passes only the weight files; a separate head sits beside them.
+                let neighbours = (try? FileManager.default.contentsOfDirectory(at: primary.deletingLastPathComponent(),
+                    includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? files
+                result.ggufMTPHeadBytes = GGUFMTPHead.discover(
+                    main: shards?.files.map(\.metadata) ?? [validated], mainURLs: shards?.files.map(\.url) ?? [primary],
+                    candidates: neighbours)?.additionalWeightBytes
+                let weightFiles = shards?.files.map(\.metadata) ?? ((validated.splitCount ?? 1) > 1 ? [] : [validated])
+                result.ggufWeightTensorBytes = weightFiles.isEmpty ? nil
+                    : weightFiles.reduce(0) { ModelLoadMemory.add($0, $1.trunkTensorBytes) }
+                if (validated.splitCount ?? 1) > 1,
+                   validated.architecture.map(GGUFLoadPolicy.supportsLazyEmbeddings) ?? true,
+                   let shards {
+                    result.diskBackedWeightBytes = shards.mappedEmbeddingBytes
+                    layoutMetadata = shards.files[0].metadata
+                } else {
+                    if (validated.splitCount ?? 1) == 1 {
+                        result.diskBackedWeightBytes = GGUFLoadPolicy.mappedEmbeddingBytes(
+                            architecture: validated.architecture, tableBytes: validated.perLayerEmbeddingBytes)
+                    }
+                    layoutMetadata = validated
+                }
                 // Full-attention layers per token, reduced sliding-window
                 // caches as a fixed part, as the runtime allocates them.
-                let layout = (try? GGUFContextMetadataReader.shape(validated: validated, model: nil))
+                let layout = (try? GGUFContextMetadataReader.shape(validated: layoutMetadata, model: nil))
                     .flatMap(GGUFContextSizingPolicy.kvLayout)
                 result.kvPerToken = layout?.perToken
                 result.kvFixed = layout?.fixedBytes ?? 0
@@ -113,10 +194,27 @@ struct PreparedModelMetadata: Hashable, Sendable {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let identity = (try? encoder.encode(result.configurationIdentity)).map { $0.base64EncodedString() } ?? ""
         let calibrations = (try? encoder.encode(result.calibrations)).map { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() } ?? ""
-        result.revision = StableDigest.digest(["prepared-model-v2", package.standardizedFileURL.path,
+        let revisionParts = ["prepared-model-v2", package.standardizedFileURL.path,
             format.rawValue, result.sourceFilename ?? "", result.configurationDigest ?? "", identity,
-            result.volumeIdentifier, result.volumeName, calibrations])
+            result.volumeIdentifier, result.volumeName, calibrations]
+        var digestParts = result.diskBackedWeightBytes > 0
+            ? revisionParts + [String(result.diskBackedWeightBytes)] : revisionParts
+        if let head = result.ggufMTPHeadBytes { digestParts.append("mtp-head:\(head)") }
+        if let tensors = result.ggufWeightTensorBytes { digestParts.append("gguf-tensors:\(tensors)") }
+        result.revision = StableDigest.digest(digestParts)
         return result
+    }
+
+    /// A loaded MLX model keeps on disk what its runtime reports, which is
+    /// nothing when the runtime fell back to loading the tables.
+    func loaded(diskBackedParameterBytes: Int) -> Self {
+        var result = self
+        result.diskBackedWeightBytes = UInt64(max(0, diskBackedParameterBytes))
+        return result
+    }
+
+    func residentWeightBytes(_ size: Int64) -> UInt64 {
+        GGUFLoadPolicy.residentWeightBytes(UInt64(max(0, size)), mappedEmbeddingBytes: diskBackedWeightBytes)
     }
 
     func matchesConfiguration(_ data: Data, identity: RegularFileIdentity) -> Bool {
@@ -252,12 +350,52 @@ enum ModelLoadMemory {
         }
     }
 
+    /// Room for a GGUF load in Metal's working set, counted as the runtime
+    /// counts it: resident weights, compute buffers and the whole cache.
+    /// "Load anyway" can overcommit system memory but never this.
+    struct GPUFit: Equatable, Sendable {
+        /// Weights, buffers and the smallest window's cache.
+        let needed: UInt64
+        let limit: UInt64
+        /// About the largest window that fits, in the runtime's 2,048-token
+        /// steps; nil when not even the smallest one does.
+        let largestWindow: Int?
+        /// Even the smallest window is past the limit by more than any
+        /// difference to the runtime's own count; only then is it said flatly.
+        let fitsNoWindow: Bool
+    }
+
+    /// The pre-load figure sums the same unpadded tensor sizes llama.cpp
+    /// counts; this margin covers what may still differ (buffer rounding).
+    /// A model this close to the limit is not called too big; the runtime decides.
+    static let gpuFitMarginBytes: UInt64 = 64 * 1_048_576
+
+    /// The weights as the runtime counts them: tensor bytes of the primary
+    /// shards (no projector, no separate draft head, no inline draft layers)
+    /// minus the memory-mapped table. nil when discovery could not read them.
+    static func gpuFit(model: DiscoveredModel,
+                       workingSet: UInt64? = HostMemory.recommendedWorkingSetBytes) -> GPUFit? {
+        guard model.packageFormat == .gguf, let workingSet,
+              let tensors = model.preparedMetadata.ggufWeightTensorBytes,
+              let rate = model.preparedMetadata.kvPerToken, rate > 0 else { return nil }
+        let weights = GGUFLoadPolicy.residentWeightBytes(tensors, mappedEmbeddingBytes: model.preparedMetadata.diskBackedWeightBytes)
+        let fixed = add(add(weights, GGUFContextSizingPolicy.gpuComputeReserveBytes), model.preparedMetadata.kvFixed)
+        let step = GGUFContextSizingPolicy.minimumContextTokens
+        let room = workingSet > fixed ? workingSet - fixed : 0
+        let tokens = Int(min(UInt64(Int.max), room / rate)) / step * step
+        let needed = add(fixed, multiply(rate, UInt64(step)))
+        return .init(needed: needed, limit: workingSet, largestWindow: tokens >= step ? tokens : nil,
+                     fitsNoWindow: needed > add(workingSet, gpuFitMarginBytes))
+    }
+
     struct Request: Sendable {
         let modelName: String
         let estimate: Estimate
         let policy: ModelMemoryPolicy
         let physical: UInt64
         let used: UInt64?
+        /// A GGUF load's room in Metal's working set; nil when not known.
+        var gpu: GPUFit? = nil
         var available: UInt64? { used.map { $0 < physical ? physical - $0 : 0 } }
         var reserve: UInt64 { policy.reserve(physicalBytes: physical) }
         var required: UInt64 { add(estimate.total, reserve) }
@@ -275,7 +413,7 @@ enum ModelLoadMemory {
             return available.map { required > $0 } ?? true
         }
         var smallerContext: Int? {
-            guard estimate.context > minimumContextTokens, available != nil else { return nil }
+            guard estimate.context > minimumContextTokens, available != nil, gpu?.fitsNoWindow != true else { return nil }
             var candidates: [Int] = []
             if let rate = estimate.kvPerToken, rate > 0 {
                 candidates = Array(stride(from: (estimate.context - 1) / 1024 * 1024,
@@ -295,7 +433,9 @@ enum ModelLoadMemory {
             let availableText = available.map(size) ?? String(localized: "Unavailable")
             let budget = String(localized: "Available now: \(availableText). Reserve: \(size(reserve)). Policy: \(policy.title).")
             let reason: String
-            if exceedsPhysicalMemory {
+            if let gpu, gpu.fitsNoWindow {
+                reason = String(localized: "By this estimate the model does not fit this Mac's GPU memory: the weights and working buffers need about \(size(gpu.needed)), and this Mac allows \(size(gpu.limit)). A smaller context cannot help, and Load anyway will most likely fail.")
+            } else if exceedsPhysicalMemory {
                 reason = String(localized: "The estimate plus reserve exceeds this Mac's \(size(physical)) of physical memory. Closing applications cannot make that amount fit.")
             } else if required > physical {
                 reason = String(localized: "The selected context plus reserve exceeds this Mac's physical memory. Choose a smaller context window.")
@@ -304,7 +444,10 @@ enum ModelLoadMemory {
             } else if available == nil {
                 reason = String(localized: "Current memory usage could not be measured. Loading requires your confirmation.")
             } else { reason = "" }
-            return [estimate.summary, estimate.calibration?.summary ?? "", budget, reason,
+            let gpuWindow = gpu?.largestWindow.flatMap { $0 < estimate.context
+                ? String(localized: "Load anyway loads a window of about \($0.formatted()) tokens: a larger one does not fit this Mac's GPU memory with this model.")
+                : nil } ?? ""
+            return [estimate.summary, estimate.calibration?.summary ?? "", budget, reason, gpuWindow,
                 String(localized: "Loading anyway may use swap, slow down this Mac or fail. This confirmation applies to one load only.")]
                 .filter { !$0.isEmpty }.joined(separator: "\n\n")
         }
@@ -363,7 +506,7 @@ enum ModelLoadMemory {
                 // The loader validates fresh headroom at the allocation boundary;
                 // a second sample here used to turn one choice into a dialog loop.
                 request = Request(modelName: model.name, estimate: request.estimate.atContext(smaller),
-                    policy: policy, physical: physical, used: request.used)
+                    policy: policy, physical: physical, used: request.used, gpu: request.gpu)
                 window = min(window, smaller)
             }
         }
@@ -373,7 +516,20 @@ enum ModelLoadMemory {
 
     static let minimumContextTokens = 2_048
     static let automaticFitFloorTokens = 16_384
-    static let contextSteps = [8_192, 16_384, 32_768, 65_536, 131_072, 262_144]
+    static let contextSteps = [8_192, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288, 1_048_576]
+    /// The ceiling of a model that declares no more than this, as before the
+    /// larger steps existed (a GGUF lane keeps its own lower ceiling).
+    static let standardContextCeilingTokens = 262_144
+    /// The largest window offered to a model that declares more: only the
+    /// windows that fit this Mac whole, weights and full cache together.
+    static let extendedContextCeilingTokens = 1_048_576
+    /// An automatic window never goes past this; larger ones are a choice.
+    static let automaticContextCeilingTokens = 262_144
+    /// Architectures whose author documents a window above 256K and whose
+    /// runtimes here (MLX `qwen4_moe`, llama.cpp `qwen4exp`) have no lower
+    /// limit: Qwen4 declares 1,048,576 tokens. Any other model keeps the
+    /// standard ceiling, whatever it declares.
+    static let extendedContextArchitectures = ModelAuthorCardSampling.qwen4Architectures
 
     /// The request a load would make now. The default context adapts to the
     /// memory free at this moment; a context the person chose is kept, and a
@@ -398,7 +554,8 @@ enum ModelLoadMemory {
             return (Request(modelName: model.name, estimate: full.atContext(working),
                             policy: policy, physical: physical, used: used), full.context)
         }
-        var request = Request(modelName: model.name, estimate: full, policy: policy, physical: physical, used: used)
+        let gpu = gpuFit(model: model)
+        var request = Request(modelName: model.name, estimate: full, policy: policy, physical: physical, used: used, gpu: gpu)
         guard !hasChosenContext(model: model, defaults: defaults) else { return (request, request.estimate.context) }
         // GGUF allocates the full window at load. Fit down, but not below
         // 16K: an Agent pass starts near 6K tokens, so a smaller automatic
@@ -407,7 +564,7 @@ enum ModelLoadMemory {
         while request.needsConfirmation,
               let next = contextSteps.last(where: { $0 < request.estimate.context && $0 >= floor }) {
             request = Request(modelName: model.name, estimate: request.estimate.atContext(next),
-                              policy: policy, physical: physical, used: used)
+                              policy: policy, physical: physical, used: used, gpu: gpu)
         }
         return (request, request.estimate.context)
     }
@@ -438,14 +595,41 @@ enum ModelLoadMemory {
     // chooses the actual live/restored/cold cache. A 32K load estimate is not
     // allocated storage and cannot be credited to a later inference pass.
 
-    /// The package's window, with the same supported MLX ceiling for both
-    /// runtimes. A missing or invalid declaration keeps the safe 8K fallback.
-    static func maximumContext(model: DiscoveredModel) -> Int {
+    /// The package's window under the runtime's ceiling. A missing or invalid
+    /// declaration keeps the safe 8K fallback. A model that declares more than
+    /// 256K (and is a Qwen4) is offered up to 1M, but only windows whose full estimate fits this
+    /// Mac's physical memory with the policy's reserve, and Metal's working
+    /// set, which bounds GGUF at load and every MLX pass as its cache grows.
+    static func maximumContext(model: DiscoveredModel,
+                               physical: UInt64 = HostMemory.physicalBytes,
+                               policy: ModelMemoryPolicy = .current(),
+                               gpuWorkingSet: @autoclosure () -> UInt64? = HostMemory.recommendedWorkingSetBytes) -> Int {
         let declared = model.contextLength.flatMap { $0 > 0 ? $0 : nil } ?? 8192
-        if model.packageFormat == .gguf {
-            return min(declared, GGUFContextSizingPolicy.maximumContextTokens)
-        }
-        return min(declared, 262_144)
+        let isGGUF = model.packageFormat == .gguf
+        let standard = min(declared, isGGUF ? GGUFContextSizingPolicy.maximumContextTokens : standardContextCeilingTokens)
+        guard declared > standardContextCeilingTokens,
+              let architecture = model.architecture?.lowercased(),
+              extendedContextArchitectures.contains(architecture) else { return standard }
+        let ceiling = min(declared, extendedContextCeilingTokens)
+        let candidates = Set(contextSteps.filter { $0 > standard && $0 < ceiling } + [ceiling]).sorted(by: >)
+        let workingSet = gpuWorkingSet()
+        return candidates.first {
+            fitsWholeWindow(model: model, tokens: $0, physical: physical, policy: policy, gpuWorkingSet: workingSet)
+        } ?? standard
+    }
+
+    /// The whole window's estimate, not the first working context an MLX load
+    /// admits: a window this Mac can never hold is not offered. GPU memory
+    /// holds the resident weights, the cache and the runtime's own buffers.
+    static func fitsWholeWindow(model: DiscoveredModel, tokens: Int, physical: UInt64,
+                                policy: ModelMemoryPolicy, gpuWorkingSet: UInt64?) -> Bool {
+        let whole = estimate(model: model, context: tokens)
+        guard let cache = whole.kv, cache != .max else { return false }
+        let request = Request(modelName: model.name, estimate: whole, policy: policy, physical: physical, used: nil)
+        guard request.required <= physical else { return false }
+        guard let gpuWorkingSet else { return true }
+        let buffers = model.packageFormat == .gguf ? GGUFContextSizingPolicy.gpuComputeReserveBytes : whole.overhead
+        return add(add(whole.weights, buffers), cache) <= gpuWorkingSet
     }
 
     static func contextChoices(model: DiscoveredModel, selected: Int) -> [Int] {
@@ -462,33 +646,43 @@ enum ModelLoadMemory {
     }
 
     /// A chosen context wins. Otherwise the largest step that fits in 60% of
-    /// this Mac's memory, never below 32k (or the model's own smaller window):
-    /// a 32 GB Mac and a 256 GB Mac get different, both usable, defaults.
+    /// this Mac's memory, never below 32k (or the model's own smaller window)
+    /// and never above 256K: a 32 GB Mac and a 256 GB Mac get different, both
+    /// usable, defaults, and a larger window is the person's choice.
     static func selectedContext(model: DiscoveredModel, defaults: UserDefaults = .standard,
                                 physical: UInt64 = HostMemory.physicalBytes) -> Int {
-        let upper = maximumContext(model: model)
+        let upper = maximumContext(model: model, physical: physical, policy: .current(defaults))
         if let chosen = defaults.dictionary(forKey: contextKey)?[model.id] as? Int {
             return max(1, min(upper, chosen))
         }
         return defaultContext(base: estimate(model: model, context: min(32_768, upper)),
-                              upper: upper, physical: physical)
+                              upper: upper, physical: physical, ceiling: model.packageFormat == .gguf
+                                ? GGUFContextSizingPolicy.maximumContextTokens : automaticContextCeilingTokens)
     }
 
-    static func defaultContext(base: Estimate, upper: Int, physical: UInt64) -> Int {
+    /// `ceiling` keeps an automatic window where it was before the larger
+    /// steps: a GGUF load allocates its whole window at once.
+    static func defaultContext(base: Estimate, upper: Int, physical: UInt64,
+                               ceiling: Int = automaticContextCeilingTokens) -> Int {
         let floor = min(32_768, upper)
         guard base.kvPerToken != nil else { return floor }
         let fitting = contextSteps.filter {
-            $0 > floor && $0 <= upper && base.atContext($0).total <= physical / 10 * 6
+            $0 > floor && $0 <= min(upper, ceiling) && base.atContext($0).total <= physical / 10 * 6
         }
         return max(floor, fitting.max() ?? floor)
     }
 
-    static func estimate(model: DiscoveredModel, context: Int? = nil) -> Estimate {
+    static func estimate(model: DiscoveredModel, context: Int? = nil,
+                         speculativeDecoding: Bool = AppSettings.speculativeDecoding) -> Estimate {
         let tokens = context ?? selectedContext(model: model)
         let kvRate = model.preparedMetadata.kvPerToken
         let kvFixed = model.preparedMetadata.kvFixed
-        return .init(weights: UInt64(max(0, model.sizeBytes)), kvPerToken: kvRate, kvFixed: kvFixed,
-                     overhead: gib, context: tokens,
+        // With Speculative decoding on, a GGUF load also creates the trained
+        // head's weights (when separate) and its own context.
+        let head = speculativeDecoding && model.packageFormat == .gguf ? model.preparedMetadata.ggufMTPHeadBytes : nil
+        return .init(weights: add(model.preparedMetadata.residentWeightBytes(model.sizeBytes), head ?? 0),
+                     kvPerToken: kvRate, kvFixed: kvFixed,
+                     overhead: add(gib, head == nil ? 0 : GGUFMTPHead.contextAllowanceBytes), context: tokens,
                      calibration: calibration(model: model))
     }
 
@@ -497,6 +691,26 @@ enum ModelLoadMemory {
     /// with unknown geometry must retain the caller's conservative fallback.
     static func nativeAttentionHeadCount(model: DiscoveredModel) -> UInt64? {
         model.packageFormat == .gguf ? nil : model.preparedMetadata.attentionHeadCount
+    }
+
+    /// Only for a model whose cache stays unquantized: sparse attention needs it.
+    static func nativeSparseAttention(model: DiscoveredModel) -> NativeMLXMemoryPlanner.SparseAttention? {
+        guard model.packageFormat != .gguf,
+              MLXPromptSafetyPolicy.keepsUnquantizedKVCache(architecture: model.architecture) else { return nil }
+        return model.preparedMetadata.sparseAttention
+    }
+
+    static func sparseAttention(config outer: [String: Any]) -> NativeMLXMemoryPlanner.SparseAttention? {
+        let config = outer["text_config"] as? [String: Any] ?? outer
+        func count(_ key: String) -> Int? {
+            guard let number = config[key] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  number.doubleValue.isFinite, number.doubleValue > 0, number.doubleValue <= 1_048_576,
+                  number.doubleValue.rounded(.down) == number.doubleValue else { return nil }
+            return number.intValue
+        }
+        guard let budget = count("indexer_budget"), let ratio = count("indexer_compress_ratio"),
+              let heads = count("indexer_n_heads") else { return nil }
+        return .init(tokenBudget: budget, compressRatio: ratio, indexerHeads: heads)
     }
 
     static func attentionHeadCount(config outer: [String: Any]) -> UInt64? {
@@ -562,8 +776,31 @@ enum ModelLoadMemory {
         }
         let window = min(count("sliding_window") ?? 4096, 32_768)
         // A linear-attention state is a few MiB per layer; allow 8 MiB.
-        let fixed = add(multiply(multiply(perLayer, sliding), window), multiply(linear, 8 * 1_048_576))
-        return (multiply(perLayer, full), fixed)
+        var linearState: UInt64 = 8 * 1_048_576
+        var perToken = multiply(perLayer, full)
+        // Qwen4's sparse attention keeps indexer keys, and their pooled blocks,
+        // beside each full-attention layer; its config states the exact
+        // convolution window and recurrent state of the linear layers.
+        if let indexerDimension = count("indexer_head_dim"), let indexerHeads = count("indexer_kv_heads"),
+           let ratio = count("indexer_compress_ratio"),
+           let keyHeads = count("linear_num_key_heads"), let valueHeads = count("linear_num_value_heads"),
+           let keyDimension = count("linear_key_head_dim"), let valueDimension = count("linear_value_head_dim"),
+           let kernel = count("linear_conv_kernel_dim"), kernel > 1 {
+            let scalar = elementBytes(config: c)
+            let indexerKey = multiply(multiply(indexerHeads, indexerDimension), scalar)
+            perToken = add(perToken, multiply(full, add(indexerKey, indexerKey / ratio)))
+            let stateScalar: UInt64 = (c["mamba_ssm_dtype"] as? String)?.lowercased() == "float32" ? 4 : scalar
+            let recurrent = multiply(multiply(multiply(valueHeads, keyDimension), valueDimension), stateScalar)
+            let convolutionChannels = add(multiply(2, multiply(keyHeads, keyDimension)), multiply(valueHeads, valueDimension))
+            linearState = add(recurrent, multiply(multiply(kernel - 1, convolutionChannels), scalar))
+        }
+        let fixed = add(multiply(multiply(perLayer, sliding), window), multiply(linear, linearState))
+        return (perToken, fixed)
+    }
+
+    private static func elementBytes(config c: [String: Any]) -> UInt64 {
+        let dtype = (c["dtype"] as? String ?? c["torch_dtype"] as? String ?? "float32").lowercased()
+        return ["bfloat16", "float16", "bf16", "fp16"].contains(dtype) ? 2 : 4
     }
 
     static func kvBytesPerToken(config outer: [String: Any]) -> UInt64? {
@@ -579,8 +816,7 @@ enum ModelLoadMemory {
               let kvHeads = number("num_key_value_heads") ?? number("num_attention_heads") else { return nil }
         let dimension = number("head_dim") ?? number("hidden_size").flatMap { $0 % heads == 0 ? $0 / heads : nil }
         guard let dimension, kvHeads <= heads else { return nil }
-        let dtype = (c["dtype"] as? String ?? c["torch_dtype"] as? String ?? "float32").lowercased()
-        let scalar: UInt64 = ["bfloat16", "float16", "bf16", "fp16"].contains(dtype) ? 2 : 4
+        let scalar = elementBytes(config: c)
         // Count every layer conservatively: sliding/linear caches can be smaller,
         // but excluding them without the runtime's state layout underestimates.
         return multiply(multiply(multiply(layers, kvHeads), dimension), 2 * scalar)

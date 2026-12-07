@@ -534,4 +534,91 @@ final class N28RenderFidelityTests: XCTestCase {
         XCTAssertEqual(produced, [5, 5, 7, 8, 2, 9, 5])
         XCTAssertEqual(tracker.injectedRange, 2 ..< 6)
     }
+
+    /// Qwen4's template constructs: a loop variable named `call`, `messages + [none]`,
+    /// `… or []`, `| items` and enable_thinking/reasoning_effort. Expected text is Jinja2's.
+    private static let keywordVariableTemplate = #"""
+        {%- set enable_thinking = enable_thinking | default(none) -%}
+        {%- set reasoning_effort = reasoning_effort | default(none) -%}
+        {%- if reasoning_effort is not none and reasoning_effort not in ('high', 'low', 'off') -%}
+            {{- raise_exception('Unexpected reasoning effort ' ~ reasoning_effort) -}}
+        {%- endif -%}
+        {%- if enable_thinking is none or enable_thinking -%}
+            {%- set effort = reasoning_effort if reasoning_effort is not none else 'high' -%}
+        {%- else -%}
+            {%- set effort = 'off' -%}
+        {%- endif -%}
+        {{- '<|im_start|>system\nEffort ' + effort + '.<|im_end|>\n' -}}
+        {%- set order = namespace(ids=[]) -%}
+        {%- for message in messages + [none] -%}
+            {%- if message is not none -%}
+                {{- '<|im_start|>' + message.role + '\n' + (message.content or '') -}}
+                {%- for call in message.get('tool_calls') or [] -%}
+                    {%- set order.ids = order.ids + [call.id | string] -%}
+                    {{- '<tool_call>\n<function=' ~ call.function.name ~ '>\n' -}}
+                    {%- for arg_name, arg_value in call.function.arguments | items -%}
+                        {{- '<parameter=' ~ arg_name ~ '>\n' ~ (arg_value if arg_value is string else arg_value | tojson) ~ '\n</parameter>\n' -}}
+                    {%- endfor -%}
+                    {{- '</function>\n</tool_call>' -}}
+                {%- endfor -%}
+                {{- '<|im_end|>\n' -}}
+            {%- endif -%}
+        {%- endfor -%}
+        {{- 'calls: ' + (order.ids | join(',')) + '\n' -}}
+        {%- if add_generation_prompt -%}
+            {{- '<|im_start|>assistant\n<think>' -}}
+            {%- if effort == 'off' -%}{{- '</think>' -}}{%- endif -%}
+        {%- endif -%}
+        """#
+
+    func testLoopVariableNamedLikeABlockTagRendersAsJinja2Does() async throws {
+        let call: [String: Any] = ["id": "c1", "type": "function", "function": ["name": "read_file",
+            "arguments": ["path": "a.txt", "limit": 3], ToolCall.Function.argumentOrderKey: ["path", "limit"]]]
+        let messages: [Any] = [["role": "user", "content": "Read a.txt"],
+                               ["role": "assistant", "content": "", "tool_calls": [call]],
+                               ["role": "tool", "content": "text", "tool_call_id": "c1"]]
+        func rendered(_ options: [String: Any]) throws -> String {
+            try ChatTemplateRenderer.render(template: Self.keywordVariableTemplate,
+                context: options.merging(["messages": messages, "add_generation_prompt": true]) { $1 })
+        }
+        let turns = "<|im_start|>user\nRead a.txt<|im_end|>\n<|im_start|>assistant\n<tool_call>\n<function=read_file>\n"
+            + "<parameter=path>\na.txt\n</parameter>\n<parameter=limit>\n3\n</parameter>\n</function>\n</tool_call><|im_end|>\n"
+            + "<|im_start|>tool\ntext<|im_end|>\ncalls: c1\n<|im_start|>assistant\n<think>"
+        XCTAssertEqual(try rendered([:]), "<|im_start|>system\nEffort high.<|im_end|>\n" + turns)
+        XCTAssertEqual(try rendered(["enable_thinking": false]), "<|im_start|>system\nEffort off.<|im_end|>\n" + turns + "</think>")
+        XCTAssertEqual(try rendered(["enable_thinking": true, "reasoning_effort": "low"]),
+                       "<|im_start|>system\nEffort low.<|im_end|>\n" + turns)
+        XCTAssertThrowsError(try rendered(["reasoning_effort": "medium"])) { error in
+            XCTAssertEqual(error.localizedDescription,
+                           "The model's chat template rejected this request: Unexpected reasoning effort medium")
+        }
+
+        // The tokenizer's own compiled-template path renders the same text.
+        let tokenizer = try await Fixture.tokenizer(template: Self.keywordVariableTemplate)
+        let tokens = try tokenizer.applyChatTemplate(messages: [["role": "user", "content": "Read a.txt"]], tools: nil,
+                                                     additionalContext: ["enable_thinking": false])
+        XCTAssertEqual(tokenizer.decode(tokenIds: tokens, skipSpecialTokens: false),
+                       "<|im_start|>system\nEffort off.<|im_end|>\n<|im_start|>user\nRead a.txt<|im_end|>\n"
+                           + "calls: \n<|im_start|>assistant\n<think></think>")
+    }
+
+    func testKeywordVariableRewriteTouchesOnlyTheBoundVariable() throws {
+        let rewrite = TemplateKeywordVariables.rewritten
+        XCTAssertEqual(rewrite(#"{% for call in xs %}{{ 'call' ~ call ~ "call" }}{% endfor %}"#),
+                       #"{% for call_var in xs %}{{ 'call' ~ call_var ~ "call" }}{% endfor %}"#)
+        XCTAssertEqual(rewrite("{%- for k, call in xs | items -%}{{ call.call }}{{ f(call=call) }}{% endfor %}"),
+                       "{%- for k, call_var in xs | items -%}{{ call_var.call }}{{ f(call=call_var) }}{% endfor %}")
+        XCTAssertEqual(rewrite("{% set call = 1 %}{# call #}{% raw %}{{ call }}{% endraw %}{{ call }}"),
+                       "{% set call_var = 1 %}{# call #}{% raw %}{{ call }}{% endraw %}{{ call_var }}")
+        XCTAssertEqual(rewrite("{% for filter in xs %}{{ filter }}{% endfor %}{{ x | filter }}{{ y is not filter }}"),
+                       "{% for filter_var in xs %}{{ filter_var }}{% endfor %}{{ x | filter }}{{ y is not filter }}")
+        // A genuine call block keeps its tag; the new name avoids one the template already uses.
+        XCTAssertEqual(rewrite("{% for call in xs %}{{ call }}{% endfor %}{% call m() %}{{ call_var }}{% endcall %}"),
+                       "{% for call_var_ in xs %}{{ call_var_ }}{% endfor %}{% call m() %}{{ call_var }}{% endcall %}")
+        var unchanged = ["{% macro m() %}{{ caller() }}{% endmacro %}{% call m() %}call{% endcall %}",
+                         "{% for tool_call in message.tool_calls %}{{ tool_call.function.name }}{% endfor %}",
+                         "{{ 'for call in calls' }}{% if x.call %}{{ x | tojson }}{% endif %}"]
+        unchanged += try ["qwen36", "qwen38"].map(Fixture.template)
+        for template in unchanged { XCTAssertEqual(rewrite(template), template) }
+    }
 }

@@ -36,6 +36,8 @@ enum AgentReasoningEnd: String, Codable, Sendable {
     case model
     case limit
     case codeGuard = "code_guard"
+    /// A Chat thought that kept repeating the same span, closed by the app.
+    case repetition
 }
 
 enum AgentReasoningDiscipline {

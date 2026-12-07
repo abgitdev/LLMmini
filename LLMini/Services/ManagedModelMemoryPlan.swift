@@ -76,7 +76,8 @@ struct ManagedModelMemoryPlan: Sendable {
             throw ManagedModelMemoryError.modelBudgetUnavailable
         }
         let input = try ManagedModelInputBudget(maximumSequenceTokens: 4_096, maximumOutputTokens: 1_024)
-        let estimatedWeights = UInt64(inspection.sizeBytes).addingReportingOverflow(32 * 1_024 * 1_024)
+        let estimatedWeights = inspection.preparedMetadata.residentWeightBytes(inspection.sizeBytes)
+            .addingReportingOverflow(32 * 1_024 * 1_024)
         guard !estimatedWeights.overflow else { throw ManagedModelMemoryError.invalidBudget }
 
         if inspection.format == .gguf {

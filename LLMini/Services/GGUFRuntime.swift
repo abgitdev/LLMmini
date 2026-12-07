@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 import Metal
 import os
@@ -42,21 +43,31 @@ struct GGUFChatMessage: Sendable {
 
 extension GGUFChatMessage {
     static func templateMessages(_ messages: [GGUFChatMessage], fields: [String],
-                                 mediaMarker: String? = nil) -> [MLXLMCommon.Message] {
+                                 mediaMarker: String? = nil, escapeProtocolMarkers: Bool = false) -> [MLXLMCommon.Message] {
         let converted: [MLXLMCommon.Message] = messages.map { message in
             var content = message.nativeContent ?? message.content
+            var reasoningContent = message.reasoningContent
+            // Qwen4 renders an earlier thought only from its reasoning field; a
+            // stored Chat reply keeps it inline, which escaping would make text.
+            if escapeProtocolMarkers, message.role == "assistant", reasoningContent == nil,
+               let lifted = ToolTurnReasoningCarrier.leadingThought(content) {
+                reasoningContent = lifted.reasoning; content = lifted.content
+            }
+            if escapeProtocolMarkers { content = PromptMarkerBoundary.inert(content) }
             let mediaCount = message.mediaPaths.count + message.mediaData.count
             if let mediaMarker, mediaCount > 0 {
                 content = Array(repeating: mediaMarker, count: mediaCount).joined(separator: "\n") + "\n" + content
             }
             var entry: MLXLMCommon.Message = ["role": message.role, "content": content]
-            if let reasoning = message.reasoningContent {
-                entry["content"] = ToolTurnReasoningCarrier.wrap(reasoning, content: content)
+            if let reasoning = reasoningContent {
+                entry["content"] = ToolTurnReasoningCarrier.wrap(
+                    escapeProtocolMarkers ? PromptMarkerBoundary.inert(reasoning) : reasoning, content: content)
             }
             if !message.toolCalls.isEmpty {
                 // GGUF history keeps its alphabetical argument order.
                 let generated = DefaultMessageGenerator().generate(message: .assistant("", toolCalls: message.toolCalls.map {
-                    ToolCall(function: $0.function.withoutArgumentOrder, id: $0.id)
+                    let call = escapeProtocolMarkers ? PromptMarkerBoundary.inert($0) : $0
+                    return ToolCall(function: call.function.withoutArgumentOrder, id: call.id)
                 }))["tool_calls"] as? [MLXLMCommon.Message]
                 entry["tool_calls"] = generated?.map { call in
                     var value = call
@@ -76,6 +87,7 @@ enum GGUFPromptFamily: Sendable, Equatable {
     case onyxATEM
     case gemmaTurn
     case gemmaTools
+    case qwen4
     case embedded
     case generic
     /// An embedded template read through `InklingToolProtocol`; its level is
@@ -218,13 +230,7 @@ struct GGUFPromptOptions: Sendable {
     /// Monotonically changes whenever application state invalidates a chat
     /// session. Prefix reuse is allowed only inside the same epoch.
     let cacheEpoch: UInt64
-    /// The reasoning vocabulary this model's own metadata enumerates. GGUF
-    /// prompts are rendered through the legacy `llama_chat_apply_template` C
-    /// entry point, which accepts no template keyword arguments, so the level
-    /// can only be stated as prose. When the set is non-empty the prose is
-    /// constrained to it, so a model that has no `xhigh` is never told to use
-    /// one. An empty set leaves the family builder's own documented default in
-    /// place rather than inventing a vocabulary for it.
+    /// The reasoning vocabulary this model's own metadata enumerates.
     let declaredReasoningStrengths: [ReasoningStrength]
 
     init(
@@ -272,6 +278,10 @@ struct GGUFGenerationInfo: Sendable {
     let evaluatedPromptTokens: Int?
     let prefillSeconds: Double?
     let prefixReuseSupported: Bool?
+    /// Proposals evaluated and proposals the target sampled, at the verify
+    /// boundary; nil when the pass ran without speculation.
+    let draftedTokens: Int?
+    let acceptedTokens: Int?
     /// Includes template-opened channels and special closing tokens that the
     /// display stream may omit. Only native Agent passes measure this state.
     let endedInsideReasoning: Bool
@@ -285,6 +295,8 @@ struct GGUFGenerationInfo: Sendable {
         evaluatedPromptTokens: Int? = nil,
         prefillSeconds: Double? = nil,
         prefixReuseSupported: Bool? = nil,
+        draftedTokens: Int? = nil,
+        acceptedTokens: Int? = nil,
         endedInsideReasoning: Bool = false
     ) {
         self.promptTokenCount = promptTokenCount
@@ -295,6 +307,8 @@ struct GGUFGenerationInfo: Sendable {
         self.evaluatedPromptTokens = evaluatedPromptTokens
         self.prefillSeconds = prefillSeconds
         self.prefixReuseSupported = prefixReuseSupported
+        self.draftedTokens = draftedTokens
+        self.acceptedTokens = acceptedTokens
         self.endedInsideReasoning = endedInsideReasoning
     }
 }
@@ -400,12 +414,44 @@ enum GGUFSamplingPolicy {
 /// stalls in the middle of an answer, so such a model is read into memory once.
 /// A local or Thunderbolt disk keeps the default mapping.
 enum GGUFLoadPolicy {
+    private static let lazyEmbeddingArchitectures: Set<String> = ["qwen4exp", "gemma4", "deepseek41", "hy_v4_flash"]
+
     static func isLocalVolume(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal ?? true
     }
 
     static func readsWholeModel(isLocalVolume: Bool) -> Bool {
         !isLocalVolume
+    }
+
+    static func supportsLazyEmbeddings(architecture: String) -> Bool {
+        lazyEmbeddingArchitectures.contains(architecture)
+    }
+
+    static func mappedEmbeddingBytes(architecture: String?, tableBytes: UInt64) -> UInt64 {
+        // These architectures mark this tensor for lazy reads. Match the
+        // native automatic threshold so smaller tables keep their default path.
+        guard let architecture, supportsLazyEmbeddings(architecture: architecture),
+              tableBytes > 4 * ModelLoadMemory.gib else { return 0 }
+        return tableBytes
+    }
+
+    static func modelParameters(isLocalVolume: Bool, mappedEmbeddingBytes: UInt64) -> llama_model_params {
+        var parameters = llama_model_default_params()
+        parameters.n_gpu_layers = 999
+        if readsWholeModel(isLocalVolume: isLocalVolume) {
+            parameters.load_mode = LLAMA_LOAD_MODE_NONE
+            // The native loader can map lazy tensors separately from the
+            // eagerly loaded weights, including on a network volume.
+            if mappedEmbeddingBytes > 0 { parameters.lazy_mode = LLAMA_LAZY_MODE_ON }
+        } else if mappedEmbeddingBytes > 0 {
+            parameters.load_mode = LLAMA_LOAD_MODE_MMAP
+        }
+        return parameters
+    }
+
+    static func residentWeightBytes(_ total: UInt64, mappedEmbeddingBytes: UInt64) -> UInt64 {
+        total > mappedEmbeddingBytes ? total - mappedEmbeddingBytes : total
     }
 }
 
@@ -422,6 +468,9 @@ enum GGUFRuntimeError: LocalizedError {
     case contextAllocationFailed(tokens: Int)
     /// No window down to the floor ran a decode on this Mac's GPU.
     case contextDoesNotFitGPU(tokens: Int, neededBytes: UInt64?, limitBytes: UInt64?)
+    /// Weights, compute buffers and the smallest window exceed Metal's working
+    /// set: no context makes this model load on this Mac.
+    case modelDoesNotFitGPU(neededBytes: UInt64, limitBytes: UInt64)
     case chatTemplateUnavailable
     case invalidChatRole(String)
     case formattedPromptTooLarge(Int)
@@ -452,11 +501,13 @@ enum GGUFRuntimeError: LocalizedError {
             let estimatedBytes,
             let availableBytes
         ):
-            return "The requested \(requestedTokens.formatted())-token GGUF context needs about \(Self.gibibytes(estimatedBytes)) GB of KV memory, but the current safe budget is \(Self.gibibytes(availableBytes)) GB. Choose Automatic or a smaller GGUF context in Settings."
+            return String(localized: "The requested \(requestedTokens.formatted())-token GGUF context needs about \(Self.gibibytes(estimatedBytes)) GB of KV memory, but the current safe budget is \(Self.gibibytes(availableBytes)) GB. Choose Automatic or a smaller GGUF context in Settings.")
         case .contextAllocationFailed(let tokens):
             return "llama.cpp could not allocate the selected \(tokens.formatted())-token GGUF context. Choose a smaller GGUF context in Settings and load the model again."
         case .contextDoesNotFitGPU(let tokens, let needed?, let limit?) where needed > limit:
             return String(localized: "This model needs about \(Self.gigabytes(needed)) GB of GPU memory with a \(tokens.formatted())-token context, but this Mac allows \(Self.gigabytes(limit)) GB. Choose a smaller Context for the model and load it again, or choose a smaller model.")
+        case .modelDoesNotFitGPU(let needed, let limit):
+            return String(localized: "This model does not fit this Mac's GPU memory: the weights and working buffers need about \(Self.gigabytes(needed)) GB, and this Mac allows \(Self.gigabytes(limit)) GB. A smaller context cannot help; choose a smaller model.")
         case .contextDoesNotFitGPU(let tokens, _, let limit):
             return String(localized: "The GPU ran out of memory with a \(tokens.formatted())-token context (this Mac allows \(limit.map(Self.gigabytes) ?? "?") GB, and other apps use GPU memory too). Quit other apps or choose a smaller Context for the model, then load it again.")
         case .chatTemplateUnavailable:
@@ -504,9 +555,14 @@ enum GGUFRuntimeError: LocalizedError {
         return .generationDecodeFailed(code: code, contextTokens: contextTokens, gpuMemory: memory)
     }
 
-    /// Decimal GB, as macOS and Metal's working-set size are usually quoted.
+    /// The number the memory dialog shows (`ModelLoadMemory.size`) in GB,
+    /// without its unit: one Mac's GPU limit reads the same everywhere.
     static func gigabytes(_ bytes: UInt64) -> String {
-        (Double(bytes) / 1_000_000_000).formatted(.number.precision(.fractionLength(1)))
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .memory
+        formatter.allowedUnits = .useGB
+        formatter.includesUnit = false
+        return formatter.string(fromByteCount: Int64(clamping: bytes))
     }
 }
 
@@ -542,8 +598,8 @@ enum GGUFContextFitPolicy {
         return own > limit || limit - own <= memoryNearLimitBytes
     }
 
-    /// llama.cpp's own Metal allocation: now minus before the model. Less than
-    /// the model file is a polluted baseline (memory freed meanwhile), unknown.
+    /// llama.cpp's Metal allocation: now minus before the model. A delta below
+    /// the expected Metal allocation can indicate memory freed by other work.
     static func ownBytes(allocatedNow: UInt64?, allocatedBefore: UInt64?, modelFileBytes: UInt64) -> UInt64? {
         guard let now = allocatedNow, let before = allocatedBefore, now > before,
               now - before >= modelFileBytes else { return nil }
@@ -641,6 +697,12 @@ struct GGUFContextModelShape: Equatable, Sendable {
     /// `attention.sliding_window` when some layer slides and the runtime keeps
     /// that layer's cache reduced (`reducedSlidingWindowArchitectures`).
     var slidingWindowTokens: Int? = nil
+    /// A sparse-attention indexer's own per-token cache beside the KV cache:
+    /// Qwen4 keeps a raw and a pooled indexer key per token in each
+    /// full-attention layer.
+    var indexerBytesPerToken: UInt64 = 0
+    /// `general.architecture`; only `qwen4exp` gets a window above 128K.
+    var architecture: String? = nil
 }
 
 struct GGUFContextSizingResult: Equatable, Sendable {
@@ -648,11 +710,24 @@ struct GGUFContextSizingResult: Equatable, Sendable {
     let estimatedKVBytes: UInt64
     let safeKVBytes: UInt64
     let wasAutomaticallyReduced: Bool
+    /// The window is below the one asked for because Metal's working set
+    /// holds no larger one beside these weights.
+    var limitedByGPU = false
 }
 
 enum GGUFContextSizingPolicy {
     static let minimumContextTokens = 2_048
     static let maximumContextTokens = 131_072
+    /// The window of `qwen4exp`, which declares 1M; `ModelLoadMemory.maximumContext`
+    /// offers only what fits this Mac. Every other architecture keeps 128K.
+    static let extendedContextTokens = ModelLoadMemory.extendedContextCeilingTokens
+
+    static func contextCeiling(trainingContextTokens: Int, architecture: String?) -> Int {
+        guard trainingContextTokens > ModelLoadMemory.standardContextCeilingTokens,
+              let architecture = architecture?.lowercased(),
+              ModelLoadMemory.extendedContextArchitectures.contains(architecture) else { return maximumContextTokens }
+        return extendedContextTokens
+    }
     static let minimumSystemReserveBytes: UInt64 = 8 * 1_073_741_824
     /// Automatic sizing stays conservative even on large-memory machines. A
     /// user can request a larger window explicitly when the full safe budget
@@ -703,6 +778,15 @@ enum GGUFContextSizingPolicy {
             let used = shape.modelBytes.addingReportingOverflow(gpuComputeReserveBytes)
             return !used.overflow && limit > used.partialValue ? limit - used.partialValue : 0
         } ?? UInt64.max
+        if let limit = gpuWorkingSetBytes, layout.maximumTokens(withinBytes: gpuKVBytes) < minimumContextTokens {
+            // Every path below would refuse too, but with advice to shrink a
+            // context that cannot help: the weights alone leave no window.
+            let base = shape.modelBytes.addingReportingOverflow(gpuComputeReserveBytes)
+            let needed = base.partialValue.addingReportingOverflow(
+                estimatedKVBytes(tokens: minimumContextTokens, layout: layout))
+            throw GGUFRuntimeError.modelDoesNotFitGPU(
+                neededBytes: base.overflow || needed.overflow ? .max : needed.partialValue, limitBytes: limit)
+        }
         let systemKVBytes = allowMemoryOvercommit && maximumKVBytes == nil ? UInt64.max : fullSafeKVBytes
         let allowedKVBytes = min(systemKVBytes, gpuKVBytes)
         let boundedKVBytes = maximumKVBytes.map { min(allowedKVBytes, $0) }
@@ -713,7 +797,7 @@ enum GGUFContextSizingPolicy {
         let maximumByMemory = layout.maximumTokens(withinBytes: safeKVBytes)
         let modelMaximum = min(
             max(minimumContextTokens, shape.trainingContextTokens),
-            maximumContextTokens
+            contextCeiling(trainingContextTokens: shape.trainingContextTokens, architecture: shape.architecture)
         )
 
         let selectedTokens: Int
@@ -740,7 +824,7 @@ enum GGUFContextSizingPolicy {
                 selectedTokens = maximumByMemory / minimumContextTokens * minimumContextTokens
                 return GGUFContextSizingResult(selectedTokens: selectedTokens,
                     estimatedKVBytes: estimatedKVBytes(tokens: selectedTokens, layout: layout),
-                    safeKVBytes: safeKVBytes, wasAutomaticallyReduced: true)
+                    safeKVBytes: safeKVBytes, wasAutomaticallyReduced: true, limitedByGPU: true)
             }
             guard boundedRequest <= maximumByMemory else {
                 throw GGUFRuntimeError.contextMemoryBudgetExceeded(
@@ -776,7 +860,11 @@ enum GGUFContextSizingPolicy {
             ),
             safeKVBytes: safeKVBytes,
             wasAutomaticallyReduced: requestedTokens == nil
-                && selectedTokens < modelMaximum
+                && selectedTokens < modelMaximum,
+            // The automatic window stopped below the model's own because
+            // Metal's room was the smallest of the bounds.
+            limitedByGPU: requestedTokens == nil && selectedTokens < modelMaximum
+                && gpuKVBytes < min(systemKVBytes, maximumKVBytes ?? .max, automaticKVLimitBytes)
         )
     }
 
@@ -846,15 +934,32 @@ enum GGUFContextSizingPolicy {
     }
 
     static func kvLayout(_ shape: GGUFContextModelShape) -> KVLayout? {
+        func withIndexer(_ perToken: UInt64) -> UInt64? {
+            let total = perToken.addingReportingOverflow(shape.indexerBytesPerToken)
+            return total.overflow ? nil : total.partialValue
+        }
         guard let window = shape.slidingWindowTokens, window > 0,
               shape.layers.contains(where: \.isSliding) else {
-            return estimatedKVBytesPerToken(shape.layers).map { .init(perToken: $0, slidingPerCell: 0, slidingWindow: nil) }
+            return estimatedKVBytesPerToken(shape.layers).flatMap(withIndexer)
+                .map { .init(perToken: $0, slidingPerCell: 0, slidingWindow: nil) }
         }
         let full = shape.layers.filter { !$0.isSliding }, sliding = shape.layers.filter(\.isSliding)
         guard let perCell = estimatedKVBytesPerToken(sliding) else { return nil }
         let perToken = full.isEmpty ? 0 : estimatedKVBytesPerToken(full)
-        guard let perToken else { return nil }
-        return .init(perToken: perToken, slidingPerCell: perCell, slidingWindow: window)
+        guard let perToken, let total = withIndexer(perToken) else { return nil }
+        return .init(perToken: total, slidingPerCell: perCell, slidingWindow: window)
+    }
+
+    /// llama.cpp's Qwen4 indexer cache (`llama_memory_hybrid_idx`): one key
+    /// head per full-attention layer, its row the raw key and the pooled key
+    /// side by side, at the KV cache's scalar size.
+    static func indexerBytesPerToken(architecture: String, keyLength: Int?, compressRatios: [UInt32]?,
+                                     fullAttentionLayers: Int) -> UInt64 {
+        guard architecture == "qwen4exp", let keyLength, keyLength > 0, fullAttentionLayers > 0 else { return 0 }
+        let pooled = compressRatios?.contains { $0 > 1 } ?? false
+        let row = UInt64(keyLength) * (pooled ? 2 : 1) * kvScalarBytes
+        let total = row.multipliedReportingOverflow(by: UInt64(fullAttentionLayers))
+        return total.overflow ? 0 : total.partialValue
     }
 
 }
@@ -872,7 +977,8 @@ enum GGUFContextMetadataReader {
         return try shape(validated: validated, model: model)
     }
 
-    static func shape(validated: GGUFValidatedMetadata, model: OpaquePointer?) throws -> GGUFContextModelShape {
+    static func shape(validated: GGUFValidatedMetadata, model: OpaquePointer?,
+                      residentModelBytes: UInt64? = nil) throws -> GGUFContextModelShape {
         let metadata = try validated.nativeContext()
         defer { gguf_free(metadata) }
 
@@ -944,9 +1050,13 @@ enum GGUFContextMetadataReader {
             throw GGUFRuntimeError.contextSizingMetadataUnavailable
         }
 
-        return GGUFContextModelShape(
+        let weightBytes = residentModelBytes ?? GGUFLoadPolicy.residentWeightBytes(
+            model.map { llama_model_size($0) } ?? UInt64(max(0, validated.identity.size)),
+            mappedEmbeddingBytes: GGUFLoadPolicy.mappedEmbeddingBytes(
+                architecture: architecture, tableBytes: validated.perLayerEmbeddingBytes))
+        var shape = GGUFContextModelShape(
             trainingContextTokens: trainingContext,
-            modelBytes: model.map { llama_model_size($0) } ?? UInt64(max(0, validated.identity.size)),
+            modelBytes: weightBytes,
             layers: cacheSlots(layerCount: layerCount, loopStart: intValue("\(architecture).loop.start", in: metadata),
                                loopEnd: intValue("\(architecture).loop.end", in: metadata),
                                loopCount: intValue("\(architecture).loop.count", in: metadata)).compactMap { index in
@@ -972,6 +1082,13 @@ enum GGUFContextMetadataReader {
                 && !GGUFTextPrefixReusePolicy.keepsFullSlidingWindowCache(architecture: architecture)
                 ? intValue("\(architecture).attention.sliding_window", in: metadata).flatMap { $0 > 0 ? $0 : nil } : nil
         )
+        shape.architecture = architecture
+        shape.indexerBytesPerToken = GGUFContextSizingPolicy.indexerBytesPerToken(
+            architecture: architecture,
+            keyLength: intValue("\(architecture).attention.indexer.key_length", in: metadata),
+            compressRatios: unsigned32Values("\(architecture).attention.compress_ratios", in: metadata),
+            fullAttentionLayers: shape.layers.filter { !$0.isSliding }.count)
+        return shape
     }
 
     private static func stringValue(
@@ -1254,6 +1371,13 @@ enum GGUFCacheReuseRule {
         /// Restore the sliding-window and recurrent caches saved at the end of
         /// the previous prompt (this many tokens), remove the rest, decode on.
         case restoreCheckpoint(Int)
+    }
+
+    /// Recurrent states continued exactly where the cache ends (nothing is
+    /// removed or rewound): Inkling's tool loop and Qwen4's hybrid cache,
+    /// whose n-gram embedding reads its predecessors from the kept cells.
+    static func continuesRecurrentState(architecture: String?, inklingProtocol: Bool) -> Bool {
+        inklingProtocol || architecture == "qwen4exp"
     }
 
     /// Only the hybrid architecture measured against a cold Agent prefill.
@@ -1641,6 +1765,12 @@ enum GGUFPromptFormatter {
     static let maximumFormattedPromptBytes = 8 * 1024 * 1024
     private static let allowedRoles = Set(["system", "user", "assistant", "tool"])
 
+    static func supportsQwen4(_ template: String) -> Bool {
+        template.contains("Reasoning effort is set to ")
+            && template.contains("reasoning_effort") && template.contains("enable_thinking")
+            && template.contains("<|im_start|>") && template.contains("<think>")
+    }
+
     /// Render every published tool template through the same Jinja path.
     /// Protocol recognition selects a parser, never a replacement chat template.
     static func embeddedToolPrompt(_ messages: [GGUFChatMessage], template: String,
@@ -1648,11 +1778,13 @@ enum GGUFPromptFormatter {
         reasoningFields: [String]? = nil) throws -> String? {
         // llama.cpp's built-in templates do not know Inkling: it always renders here.
         let inkling = InklingToolProtocol.supports(template: template)
-        guard options.tools != nil || HarmonyToolProtocol.supports(template: template) || inkling
+        let qwen4 = supportsQwen4(template)
+        guard options.tools != nil || HarmonyToolProtocol.supports(template: template) || inkling || qwen4
             || options.isAgentPass && template.contains("preserve_thinking") else { return nil }
         let schema: Any = try options.tools.map { try JSONSerialization.jsonObject(with: Data($0.schemaJSON.utf8)) } ?? []
         let fields = reasoningFields ?? ToolTurnReasoningCarrier.fields(in: template)
-        let raw = GGUFChatMessage.templateMessages(messages, fields: fields, mediaMarker: mediaMarker)
+        let raw = GGUFChatMessage.templateMessages(messages, fields: fields, mediaMarker: mediaMarker,
+            escapeProtocolMarkers: qwen4)
         let converted = HarmonyToolProtocol.supports(template: template) ? HarmonyToolProtocol.project(raw, fields: fields)
             : inkling ? InklingToolProtocol.project(raw, fields: fields) : raw
         var context: [String: Any] = [
@@ -1666,6 +1798,13 @@ enum GGUFPromptFormatter {
         if inkling {
             context.merge(InklingToolProtocol.templateContext(strength: options.reasoningStrength,
                 declared: options.declaredReasoningStrengths)) { _, new in new }
+        }
+        if qwen4 {
+            let levels: [ReasoningStrength] = [.low, .high, .xhigh]
+            let declared = levels.filter(options.declaredReasoningStrengths.contains)
+            context["reasoning_effort"] = options.reasoningStrength == .none ? "off"
+                : ThinkingModePolicy.templateReasoningEffort(for: options.reasoningStrength,
+                    declared: declared.isEmpty ? levels : declared)
         }
         context.merge(ToolTurnReasoningCarrier.retentionContext(template: template, agentMode: options.isAgentPass)) { _, new in new }
         let prompt = try ChatTemplateRenderer.render(template: template, context: context)
@@ -1933,8 +2072,12 @@ final class GGUFLoadCancellation: @unchecked Sendable {
 
 enum GGUFNativeModelLoad {
     private static func loadFile(_ path: String, _ parameters: llama_model_params) -> OpaquePointer? {
+        guard let owner = try? GGUFValidatedFiles.open(primary: URL(fileURLWithPath: path)) else { return nil }
+        return loadFiles(owner, parameters)
+    }
+
+    static func loadFiles(_ owner: GGUFValidatedFiles, _ parameters: llama_model_params) -> OpaquePointer? {
         do {
-            let owner = try GGUFValidatedFiles.open(primary: URL(fileURLWithPath: path))
             try owner.validateUnchanged()
             let loaded: OpaquePointer?
             if owner.files.count == 1 {
@@ -1996,12 +2139,15 @@ final class GGUFNativeLoadOwner {
     private var context: OpaquePointer?
     private var vocab: OpaquePointer? // borrowed from model, never freed separately
     private var batch: OpaquePointer?
+    private var draft: GGUFDraftResources?
     private var transferred = false
 
     init(cancellation: GGUFLoadCancellation, release: GGUFNativeRelease = .init()) {
         self.cancellation = cancellation; self.release = release
     }
     deinit {
+        // The draft context reads the target context and may share its model.
+        draft?.releaseNow()
         if let batch { release.batch(batch) }
         if let context { release.context(context) }
         if let model { release.model(model) }
@@ -2024,7 +2170,7 @@ final class GGUFNativeLoadOwner {
     }
     /// Frees a context that did not fit, so a smaller one can be acquired.
     func releaseContext() {
-        guard let context, vocab == nil, !transferred else { return }
+        guard let context, vocab == nil, draft == nil, !transferred else { return }
         release.context(context)
         self.context = nil
     }
@@ -2043,13 +2189,27 @@ final class GGUFNativeLoadOwner {
         try cancellation.check()
         guard batch != nil else { throw GGUFRuntimeError.contextCreationFailed }
     }
+    /// Registered as soon as it exists, so cancellation frees it first.
+    func attachDraft(_ resources: GGUFDraftResources) throws {
+        guard context != nil, draft == nil, !transferred else {
+            resources.releaseNow()
+            throw GGUFRuntimeError.contextCreationFailed
+        }
+        draft = resources
+        try cancellation.check()
+    }
+    /// Plain decoding after all: free the draft before anything else.
+    func discardDraft() {
+        draft?.releaseNow()
+        draft = nil
+    }
     func transfer() throws -> GGUFNativeResources {
         try cancellation.check()
         guard !transferred, let model, let context, let vocab, let batch else { throw GGUFRuntimeError.contextCreationFailed }
-        let result = GGUFNativeResources(model: model, context: context, vocab: vocab, batch: batch,
+        let result = GGUFNativeResources(model: model, context: context, vocab: vocab, batch: batch, draft: draft,
                                          cancellation: cancellation, release: release)
         transferred = true
-        self.batch = nil; self.context = nil; self.model = nil; self.vocab = nil
+        self.batch = nil; self.context = nil; self.model = nil; self.vocab = nil; self.draft = nil
         return result
     }
 }
@@ -2064,23 +2224,373 @@ final class GGUFNativeResources: @unchecked Sendable {
     var sampler: UnsafeMutablePointer<llama_sampler>?
     let batch: OpaquePointer
     var multimodalContext: OpaquePointer?
+    /// Present only when speculative decoding was on at load and a matching
+    /// trained head was found and set up.
+    let draft: GGUFDraftResources?
 
     // Context abort_callback_user_data borrows this owner until after llama_free.
     private let cancellation: GGUFLoadCancellation
     private let release: GGUFNativeRelease
     fileprivate init(model: OpaquePointer, context: OpaquePointer, vocab: OpaquePointer, batch: OpaquePointer,
+                     draft: GGUFDraftResources? = nil,
                      cancellation: GGUFLoadCancellation, release: GGUFNativeRelease) {
-        self.model = model; self.context = context; self.vocab = vocab; self.batch = batch
+        self.model = model; self.context = context; self.vocab = vocab; self.batch = batch; self.draft = draft
         self.cancellation = cancellation; self.release = release
     }
 
     deinit {
+        // Before the target context and model it reads.
+        draft?.releaseNow()
         if let sampler { llama_sampler_free(sampler) }
         if let multimodalContext { mtmd_free(multimodalContext) }
         release.batch(batch)
         release.context(context)
         release.model(model)
         withExtendedLifetime(cancellation) {}
+    }
+}
+
+
+/// A trained next-token (NextN/MTP) head that can draft for a GGUF model:
+/// appended to the main file, or in a separate file beside it. Recognized
+/// from GGUF metadata only: the same architecture and trunk depth, the same
+/// embedding width and the identical vocabulary. A missing, ambiguous or
+/// mismatching head means plain decoding, never an error.
+struct GGUFMTPHead: Equatable, Sendable {
+    enum Location: Equatable, Sendable {
+        case inline
+        case separate(URL)
+    }
+
+    let location: Location
+    /// Weights a load adds to the main model: an appended head is already
+    /// part of the main file, a separate head adds its own file.
+    let additionalWeightBytes: UInt64
+
+    /// Architectures whose single trained head and recurrent rollback were
+    /// measured through this runtime against upstream's own driver.
+    static let architectures: Set<String> = ["qwen4exp"]
+    /// Proposals per verification step. Upstream's guide recommends 2; through
+    /// this runtime 1 was as fast or faster on both published quantizations
+    /// (code and prose prompts), with fewer rejected evaluations.
+    static let draftDepth = 1
+    /// The head's own context: one attention block's cache over the target
+    /// window, its compute buffers and the target's device rows (measured
+    /// about 90-115 MiB of Metal memory at 8K-16K tokens; twice that, plus margin).
+    static let contextAllowanceBytes: UInt64 = 256 * 1_048_576
+#if DEBUG
+    nonisolated(unsafe) static var draftDepthOverrideForTesting: Int?
+    nonisolated(unsafe) static var hostRowsForTesting = false
+#endif
+    static var configuredDepth: Int {
+#if DEBUG
+        if let depth = draftDepthOverrideForTesting { return max(1, min(4, depth)) }
+#endif
+        return draftDepth
+    }
+
+    static func matches(head: GGUFValidatedMetadata, target: GGUFValidatedMetadata) -> Bool {
+        guard let architecture = target.architecture, architectures.contains(architecture),
+              head.architecture == architecture, head.isNextNHeadOnly,
+              let headBlocks = head.nextN.blockCount, let targetBlocks = target.nextN.blockCount,
+              headBlocks > head.nextN.layers, targetBlocks >= target.nextN.layers,
+              headBlocks - head.nextN.layers == targetBlocks - target.nextN.layers,
+              let width = target.nextN.embeddingLength, head.nextN.embeddingLength == width,
+              let vocabulary = target.vocabularyDigest, head.vocabularyDigest == vocabulary
+        else { return false }
+        return true
+    }
+
+    /// `main` holds the model's validated parts in split order; `candidates`
+    /// are the other files of its folder.
+    static func discover(main: [GGUFValidatedMetadata], mainURLs: [URL], candidates: [URL]) -> GGUFMTPHead? {
+        guard let target = main.first, let architecture = target.architecture,
+              architectures.contains(architecture) else { return nil }
+        if target.nextN.layers > 0, main.reduce(0, { $0 + $1.nextN.tensorCount }) > 0 {
+            return GGUFMTPHead(location: .inline, additionalWeightBytes: 0)
+        }
+        let excluded = Set(mainURLs.map(\.standardizedFileURL))
+        let heads = candidates.filter {
+            $0.pathExtension.lowercased() == "gguf" && !GGUFValidatedFiles.isProjector($0)
+                && !excluded.contains($0.standardizedFileURL)
+        }.sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap { url -> GGUFMTPHead? in
+            guard let head = try? GGUFValidatedMetadata.read(at: url, requirePayload: true),
+                  matches(head: head, target: target) else { return nil }
+            return GGUFMTPHead(location: .separate(url), additionalWeightBytes: UInt64(max(0, head.identity.size)))
+        }
+        // Two matching heads would be a guess.
+        return heads.count == 1 ? heads[0] : nil
+    }
+
+    static func discover(in directory: URL, files: [URL]? = nil) -> GGUFMTPHead? {
+        guard let urls = files ?? (try? FileManager.default.contentsOfDirectory(at: directory,
+            includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles])) else { return nil }
+        let heads = GGUFValidatedFiles.nextNHeadFiles(among: urls)
+        let weights: [URL] = urls.filter {
+            $0.pathExtension.lowercased() == "gguf" && !GGUFValidatedFiles.isProjector($0) && !heads.contains($0)
+        }
+        let sized: [(url: URL, size: Int)] = weights.map { url in
+            (url, (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        let largest = sized.sorted { lhs, rhs in
+            lhs.size == rhs.size ? lhs.url.lastPathComponent < rhs.url.lastPathComponent : lhs.size > rhs.size
+        }.first?.url
+        guard let largest, let files = try? GGUFValidatedFiles.open(primary: largest, candidates: urls) else { return nil }
+        let metadata: [GGUFValidatedMetadata] = files.files.map { $0.metadata }
+        let locations: [URL] = files.files.map { $0.url }
+        return discover(main: metadata, mainURLs: locations, candidates: urls)
+    }
+}
+
+/// The draft side of speculative decoding, owned with the target's native
+/// resources and released before them: the draft context reads the target
+/// context's device rows, and an appended head is part of the target model.
+struct GGUFDraftConfiguration: Equatable, Sendable {
+    let separateHead: Bool
+    let depth: Int
+    let deviceRows: Bool
+}
+
+final class GGUFDraftResources: @unchecked Sendable {
+    /// A separately loaded head; nil when the head is part of the target model.
+    let model: OpaquePointer?
+    let context: OpaquePointer
+    let batch: OpaquePointer
+    let depth: Int
+    let width: Int
+    let deviceRows: Bool
+    let separateHead: Bool
+    private let release: GGUFNativeRelease
+    private var released = false
+
+    init(model: OpaquePointer?, context: OpaquePointer, batch: OpaquePointer, depth: Int, width: Int,
+         deviceRows: Bool, release: GGUFNativeRelease) {
+        self.model = model; self.context = context; self.batch = batch
+        self.depth = depth; self.width = width; self.deviceRows = deviceRows
+        self.separateHead = model != nil
+        self.release = release
+    }
+
+    func releaseNow() {
+        guard !released else { return }
+        released = true
+        release.batch(batch)
+        release.context(context)
+        if let model { release.model(model) }
+    }
+
+    deinit { releaseNow() }
+}
+
+/// The native operations one verification step needs. The runtime's
+/// implementation drives llama.cpp; tests script it.
+protocol GGUFDraftBackend: AnyObject {
+    /// Up to `count` greedy proposals after `token` at `position`. The draft
+    /// cache is left exactly as it was.
+    func propose(after token: llama_token, at position: Int32, count: Int) throws -> [llama_token]
+    /// Evaluates `tokens` from `position` in the target (logits for every
+    /// entry) and brings the draft cache up to the same positions.
+    func evaluate(_ tokens: [llama_token], at position: Int32) throws
+    /// Removes every position from `position` on in both caches; the next
+    /// proposal starts from hidden row `row` of the last evaluation.
+    func rewind(to position: Int32, hiddenRow: Int) -> Bool
+}
+
+/// Sample-and-match verification, as upstream's server drives it
+/// (`common_sampler_sample_and_accept_n`): every emitted token is sampled
+/// from the target at the batch index of its predecessor, so the sampler
+/// and everything after it see exactly the accepted tokens. A proposal only
+/// decides whether that token's cache entry already exists.
+struct GGUFSpeculation {
+    enum Commit: Equatable { case alreadyEvaluated, evaluated }
+
+    let depth: Int
+    /// Evaluated proposals nobody has verified yet, in order.
+    private(set) var pending: [llama_token] = []
+    /// The target batch index whose logits sample the next token.
+    private(set) var sampleIndex: Int32 = -1
+    private(set) var drafted = 0
+    private(set) var accepted = 0
+    private(set) var rewinds = 0
+
+    init(depth: Int) { self.depth = max(0, depth) }
+
+    var hasUnverifiedTail: Bool { !pending.isEmpty }
+
+    /// Puts `token`, sampled at `sampleIndex`, into both caches at
+    /// `position`. `remaining` is how many tokens the pass may still emit
+    /// after this one; nothing is drafted past it.
+    mutating func commit(_ token: llama_token, at position: Int32, remaining: Int,
+                         backend: GGUFDraftBackend) throws -> Commit {
+        if let next = pending.first {
+            if next == token {
+                pending.removeFirst()
+                sampleIndex += 1
+                accepted += 1
+                return .alreadyEvaluated
+            }
+            let row = Int(sampleIndex)
+            pending = []
+            sampleIndex = -1
+            rewinds += 1
+            guard backend.rewind(to: position, hiddenRow: row) else { throw GGUFRuntimeError.decodeFailed(-1) }
+        }
+        sampleIndex = -1
+        let proposals = try backend.propose(after: token, at: position, count: min(depth, max(0, remaining)))
+        try backend.evaluate([token] + proposals, at: position)
+        drafted += proposals.count
+        pending = proposals
+        sampleIndex = 0
+        return .evaluated
+    }
+
+    /// Removes evaluated proposals that were never verified, so both caches
+    /// end at `position` (the committed tokens) before they are kept.
+    mutating func settle(at position: Int32, backend: GGUFDraftBackend) -> Bool {
+        guard !pending.isEmpty else { return true }
+        let row = Int(sampleIndex)
+        pending = []
+        sampleIndex = -1
+        return backend.rewind(to: position, hiddenRow: row)
+    }
+}
+
+/// The llama.cpp side of `GGUFSpeculation`, mirroring upstream's MTP driver
+/// (`common/speculative.cpp`, `common_speculative_impl_draft_mtp`): the
+/// draft cache is caught up with every target batch, each token paired with
+/// the target's hidden row of the token before it; proposals run greedily
+/// on the head and their scratch positions are removed again.
+final class GGUFNativeDraftBackend: GGUFDraftBackend {
+    private let target: OpaquePointer
+    private let targetBatch: OpaquePointer
+    private let draft: GGUFDraftResources
+    private let vocabularySize: Int
+    private let reservedRow: Int32
+    /// The target's hidden row of the last token in both caches.
+    private var pendingHidden: [Float]
+
+    init(target: OpaquePointer, targetBatch: OpaquePointer, draft: GGUFDraftResources, vocabularySize: Int) {
+        self.target = target; self.targetBatch = targetBatch; self.draft = draft
+        self.vocabularySize = vocabularySize
+        self.reservedRow = Int32(llama_n_batch(target))
+        self.pendingHidden = [Float](repeating: 0, count: draft.width)
+    }
+
+    var depth: Int { draft.depth }
+
+    /// Empties the draft cache, as a cold target prefill does with its own.
+    func reset() {
+        llama_memory_clear(llama_get_memory(draft.context), true)
+        for index in pendingHidden.indices { pendingHidden[index] = 0 }
+    }
+
+    var draftPositionMax: Int32 { llama_memory_seq_pos_max(llama_get_memory(draft.context), 0) }
+
+    /// After a target decode of `tokens` from `position`: decode the same
+    /// tokens in the draft context with the target rows shifted by one.
+    func catchUp(_ tokens: ArraySlice<llama_token>, at position: Int32) throws {
+        guard !tokens.isEmpty else { return }
+        let batch = draft.batch, width = draft.width
+        llama_batch_ext_clear(batch)
+        let result: Int32
+        if draft.deviceRows {
+            guard pendingHidden.withUnsafeBufferPointer({
+                llama_set_embeddings_nextn_rows(target, Int64(reservedRow), 1, $0.baseAddress)
+            }) else { throw GGUFRuntimeError.decodeFailed(-1) }
+            for (offset, token) in tokens.enumerated() {
+                let index = llama_batch_ext_add_token(batch, 0, token)
+                var pos = position + Int32(offset)
+                guard index >= 0, llama_batch_ext_set_pos(batch, index, &pos),
+                      llama_batch_ext_set_output_logits(batch, index, false),
+                      llama_batch_ext_set_embd_state_row(batch, index, offset == 0 ? reservedRow : Int32(offset - 1))
+                else { throw GGUFRuntimeError.decodeFailed(-1) }
+            }
+            result = llama_process(draft.context, LLAMA_PROCESS_TYPE_DECODE, batch)
+            guard result == 0 else { throw GGUFRuntimeError.decodeFailed(result) }
+            guard pendingHidden.withUnsafeMutableBufferPointer({
+                llama_get_embeddings_nextn_rows(target, Int64(tokens.count - 1), 1, $0.baseAddress)
+            }) else { throw GGUFRuntimeError.decodeFailed(-1) }
+        } else {
+            guard let rows = llama_get_embeddings_nextn(target) else { throw GGUFRuntimeError.decodeFailed(-1) }
+            result = try pendingHidden.withUnsafeBufferPointer { pending -> Int32 in
+                for (offset, token) in tokens.enumerated() {
+                    let index = llama_batch_ext_add_token(batch, 0, token)
+                    var pos = position + Int32(offset)
+                    let row = offset == 0 ? UnsafePointer(pending.baseAddress!) : UnsafePointer(rows + (offset - 1) * width)
+                    guard index >= 0, llama_batch_ext_set_pos(batch, index, &pos),
+                          llama_batch_ext_set_output_logits(batch, index, false),
+                          llama_batch_ext_set_embd_state(batch, index, llama_embd(data: row, n_rows: 1, n_embd: width))
+                    else { throw GGUFRuntimeError.decodeFailed(-1) }
+                }
+                return llama_process(draft.context, LLAMA_PROCESS_TYPE_DECODE, batch)
+            }
+            guard result == 0 else { throw GGUFRuntimeError.decodeFailed(result) }
+            let last = rows + (tokens.count - 1) * width
+            pendingHidden.withUnsafeMutableBufferPointer { $0.baseAddress!.update(from: last, count: width) }
+        }
+    }
+
+    func propose(after token: llama_token, at position: Int32, count: Int) throws -> [llama_token] {
+        guard count > 0 else { return [] }
+        let batch = draft.batch, width = draft.width
+        var hidden = pendingHidden
+        var input = token
+        var proposals: [llama_token] = []
+        proposals.reserveCapacity(count)
+        defer { _ = llama_memory_seq_rm(llama_get_memory(draft.context), 0, position, -1) }
+        for step in 0..<count {
+            llama_batch_ext_clear(batch)
+            let result = try hidden.withUnsafeBufferPointer { state -> Int32 in
+                let index = llama_batch_ext_add_token(batch, 0, input)
+                var pos = position + Int32(step)
+                guard index >= 0, llama_batch_ext_set_pos(batch, index, &pos),
+                      llama_batch_ext_set_output_logits(batch, index, true),
+                      llama_batch_ext_set_embd_state(batch, index,
+                        llama_embd(data: state.baseAddress, n_rows: 1, n_embd: width))
+                else { throw GGUFRuntimeError.decodeFailed(-1) }
+                return llama_process(draft.context, LLAMA_PROCESS_TYPE_DECODE, batch)
+            }
+            guard result == 0 else { throw GGUFRuntimeError.decodeFailed(result) }
+            guard let logits = llama_get_logits_ith(draft.context, -1) else { throw GGUFRuntimeError.decodeFailed(-1) }
+            var best: Float = 0
+            var bestIndex: vDSP_Length = 0
+            vDSP_maxvi(logits, 1, &best, &bestIndex, vDSP_Length(vocabularySize))
+            input = llama_token(bestIndex)
+            proposals.append(input)
+            if step + 1 < count {
+                guard let next = llama_get_embeddings_nextn_ith(draft.context, -1) else { throw GGUFRuntimeError.decodeFailed(-1) }
+                hidden.withUnsafeMutableBufferPointer { $0.baseAddress!.update(from: next, count: width) }
+            }
+        }
+        return proposals
+    }
+
+    func evaluate(_ tokens: [llama_token], at position: Int32) throws {
+        llama_batch_ext_clear(targetBatch)
+        for (offset, token) in tokens.enumerated() {
+            try ggufBatchAdd(targetBatch, token: token, position: position + Int32(offset), logits: true)
+        }
+        let result = llama_process(target, LLAMA_PROCESS_TYPE_DECODE, targetBatch)
+        guard result == 0 else { throw GGUFRuntimeError.decodeFailed(result) }
+        try catchUp(tokens[...], at: position)
+    }
+
+    func rewind(to position: Int32, hiddenRow: Int) -> Bool {
+        let targetMemory = llama_get_memory(target), draftMemory = llama_get_memory(draft.context)
+        guard position > 0, hiddenRow >= 0,
+              llama_memory_seq_rm(targetMemory, 0, position, -1),
+              llama_memory_seq_rm(draftMemory, 0, position, -1),
+              llama_memory_seq_pos_max(targetMemory, 0) == position - 1,
+              llama_memory_seq_pos_max(draftMemory, 0) == position - 1 else { return false }
+        if draft.deviceRows {
+            return pendingHidden.withUnsafeMutableBufferPointer {
+                llama_get_embeddings_nextn_rows(target, Int64(hiddenRow), 1, $0.baseAddress)
+            }
+        }
+        guard let rows = llama_get_embeddings_nextn(target) else { return false }
+        let row = rows + hiddenRow * draft.width
+        pendingHidden.withUnsafeMutableBufferPointer { $0.baseAddress!.update(from: row, count: draft.width) }
+        return true
     }
 }
 
@@ -2163,6 +2673,12 @@ actor GGUFRuntime {
     private var reusableCacheEpoch: UInt64?
     private var inspectedPromptTokens: [llama_token] = []
     private var inspectedRunID: UUID?
+    /// The draft side of speculative decoding, when it was set up at load.
+    private let draftBackend: GGUFNativeDraftBackend?
+    nonisolated let draftConfiguration: GGUFDraftConfiguration?
+    /// Positions the draft cache shares with `reusableEvaluatedTokens`,
+    /// committed together with them; nil means the draft must start cold.
+    private var draftSyncedTokens: Int?
 
     struct AgentContinuationCheckpoint: Sendable {
         let data: Data
@@ -2209,6 +2725,8 @@ actor GGUFRuntime {
             clearSessionMemory()
             return false
         }
+        // The snapshot holds the target only; a speculative pass restarts cold.
+        draftSyncedTokens = nil
         reusableEvaluatedTokens = checkpoint.evaluatedTokens
         reusableCacheEpoch = checkpoint.cacheEpoch
         promptCheckpoint = checkpoint.promptCheckpoint
@@ -2226,6 +2744,8 @@ actor GGUFRuntime {
     /// buffers as well as the metadata that otherwise permits prefix reuse.
     func clearSessionMemory() {
         llama_memory_clear(llama_get_memory(context), true)
+        draftBackend?.reset()
+        draftSyncedTokens = nil
         reusableEvaluatedTokens = []
         reusableCacheEpoch = nil
         promptCheckpoint = nil
@@ -2248,6 +2768,7 @@ actor GGUFRuntime {
         templateSource: String?,
         projectorURL: URL?,
         managedInputBudget: ManagedModelInputBudget?,
+        loadedWeightBytes: UInt64,
         gpuOwnBytes: UInt64?,
         gpuLimitBytes: UInt64?
     ) {
@@ -2261,7 +2782,7 @@ actor GGUFRuntime {
         self.contextTokens = contextTokens
         self.contextSizing = contextSizing
         self.configuredContextTokens = contextTokens
-        self.loadedWeightBytes = llama_model_size(model)
+        self.loadedWeightBytes = loadedWeightBytes
         self.managedInputBudget = managedInputBudget
         self.maximumDecodeBatchTokens = maximumDecodeBatchTokens
         self.templateSource = templateSource
@@ -2293,6 +2814,13 @@ actor GGUFRuntime {
         self.promptFamily = inkling ? .inkling : promptFamily
         self.reasoningFields = ToolTurnReasoningCarrier.fields(in: templateSource)
         self.projectorURL = projectorURL
+        self.draftBackend = native.draft.map {
+            GGUFNativeDraftBackend(target: native.context, targetBatch: native.batch, draft: $0,
+                                   vocabularySize: Int(llama_vocab_n_tokens(vocab)))
+        }
+        self.draftConfiguration = native.draft.map {
+            GGUFDraftConfiguration(separateHead: $0.separateHead, depth: $0.depth, deviceRows: $0.deviceRows)
+        }
     }
 
     static func load(
@@ -2302,6 +2830,7 @@ actor GGUFRuntime {
         managedInputBudget: ManagedModelInputBudget? = nil,
         memoryPolicy: ModelMemoryPolicy? = nil,
         allowMemoryOvercommit: Bool = false,
+        speculativeDecoding: Bool = false,
         cancellation: GGUFLoadCancellation = .init()
     ) throws -> GGUFRuntime {
         try cancellation.check()
@@ -2314,14 +2843,15 @@ actor GGUFRuntime {
             includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey],
             options: [.skipsHiddenFiles]
         )
-        let allGGUF = files.filter { $0.pathExtension.lowercased() == "gguf" }
+        let nextNHeads = GGUFValidatedFiles.nextNHeadFiles(among: files)
+        let allGGUF = files.filter {
+            $0.pathExtension.lowercased() == "gguf" && !nextNHeads.contains($0)
+        }
         let projectorURL = allGGUF
-            .filter { $0.lastPathComponent.lowercased().contains("mmproj") }
+            .filter(GGUFValidatedFiles.isProjector)
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
             .first
-        let nonProjectors = allGGUF.filter {
-            !$0.lastPathComponent.lowercased().contains("mmproj")
-        }
+        let nonProjectors = allGGUF.filter { !GGUFValidatedFiles.isProjector($0) }
         let candidates = try (nonProjectors.isEmpty ? allGGUF : nonProjectors)
             .map { url -> (URL, Int64) in
                 let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
@@ -2339,37 +2869,52 @@ actor GGUFRuntime {
         // Validate typed metadata and the declared payload extent before any
         // native weight allocation. Native metadata readers consume the frozen
         // header, not a later path reopen.
-        _ = try GGUFValidatedMetadata.read(at: modelURL, requirePayload: true)
+        let weights = try GGUFValidatedFiles.open(primary: modelURL)
+        let validated = weights.files[0].metadata
+        let mappedEmbeddingBytes = weights.mappedEmbeddingBytes
+        // A managed budget admits exact native buffers; the head is outside it.
+        let head = speculativeDecoding && managedInputBudget == nil
+            ? GGUFMTPHead.discover(main: weights.files.map(\.metadata), mainURLs: weights.files.map(\.url),
+                                   candidates: files) : nil
+        let draftDepth = head == nil ? 0 : GGUFMTPHead.configuredDepth
         try cancellation.check()
 
         // llama_backend_init/free are process-global. LLMmini initializes once
         // and intentionally leaves cleanup to process teardown so a stale actor
         // deinit can never invalidate another runtime or smoke task.
         GGUFBackendLifetime.initializeOnce()
-        var modelParameters = llama_model_default_params()
-        modelParameters.n_gpu_layers = 999
-        if GGUFLoadPolicy.readsWholeModel(isLocalVolume: GGUFLoadPolicy.isLocalVolume(modelURL)) {
-            modelParameters.load_mode = LLAMA_LOAD_MODE_NONE
-        }
+        var modelParameters = GGUFLoadPolicy.modelParameters(isLocalVolume: GGUFLoadPolicy.isLocalVolume(modelURL),
+            mappedEmbeddingBytes: mappedEmbeddingBytes)
+        if head?.location == .inline { modelParameters.load_mtp = true }
         // llama.cpp's own Metal allocation is measured from here; other
         // engines' buffers do not count (a 4.5 GB unrelated buffer did not
         // fail the decode it pushed past the limit).
         let allocatedBeforeModel = GGUFContextFitPolicy.allocatedBytes()
-        let modelFileBytes = UInt64(max(0, candidates.first?.1 ?? 0))
-        let ownBytes = { GGUFContextFitPolicy.ownBytes(allocatedNow: GGUFContextFitPolicy.allocatedBytes(),
-                                                       allocatedBefore: allocatedBeforeModel, modelFileBytes: modelFileBytes) }
         let ownership = GGUFNativeLoadOwner(cancellation: cancellation)
         let model = try ownership.acquireModel {
-            try GGUFNativeModelLoad.load(url: modelURL, parameters: modelParameters, cancellation: cancellation)
+            try GGUFNativeModelLoad.load(url: modelURL, parameters: modelParameters, cancellation: cancellation,
+                loader: { _, parameters in GGUFNativeModelLoad.loadFiles(weights, parameters) })
         }
         try cancellation.check()
+        let modelBytes = GGUFLoadPolicy.residentWeightBytes(llama_model_size(model),
+            mappedEmbeddingBytes: mappedEmbeddingBytes)
+        let modelFileBytes = UInt64(max(0, candidates.first?.1 ?? 0))
+        let metalWeightBytes: UInt64
+        if mappedEmbeddingBytes > 0 {
+            // The weight estimate also includes CPU buffers and, for some
+            // models, draft weights the target did not load.
+            let measured = GGUFContextFitPolicy.ownBytes(allocatedNow: GGUFContextFitPolicy.allocatedBytes(),
+                allocatedBefore: allocatedBeforeModel, modelFileBytes: 0)
+            metalWeightBytes = min(modelBytes, measured ?? modelBytes)
+        } else {
+            metalWeightBytes = modelFileBytes
+        }
+        let ownBytes = { GGUFContextFitPolicy.ownBytes(allocatedNow: GGUFContextFitPolicy.allocatedBytes(),
+            allocatedBefore: allocatedBeforeModel, modelFileBytes: metalWeightBytes) }
 
         let sizing: GGUFContextSizingResult
         do {
-            let shape = try GGUFContextMetadataReader.shape(
-                modelURL: modelURL,
-                model: model
-            )
+            let shape = try GGUFContextMetadataReader.shape(validated: validated, model: model, residentModelBytes: modelBytes)
             sizing = try GGUFContextSizingPolicy.select(
                 shape: shape,
                 physicalMemoryBytes: HostMemory.physicalBytes,
@@ -2396,6 +2941,9 @@ actor GGUFRuntime {
             contextParameters.n_threads = threads
             contextParameters.n_threads_batch = threads
             contextParameters.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO
+            // Recurrent snapshots that let a rejected proposal be removed
+            // exactly (upstream: `need_n_rs_seq()`, the draft depth).
+            contextParameters.n_rs_seq = UInt32(draftDepth)
             contextParameters.swa_full = GGUFTextPrefixReusePolicy.keepsFullSlidingWindowCache(
                 architecture: GGUFTextPrefixReusePolicy.architecture(of: model))
             return cancellation.installingAbortCallback(in: contextParameters)
@@ -2405,9 +2953,8 @@ actor GGUFRuntime {
         // reply. Automatic and chosen windows step down to 16K, a smaller own
         // choice is kept as it is, and a managed budget keeps its exact window.
         let limitBytes = HostMemory.recommendedWorkingSetBytes
-        // The weights as llama.cpp counts them, not a measured delta: the
-        // per-token estimate must not inherit a polluted baseline.
-        let modelBytes = llama_model_size(model)
+        // Keep the per-token estimate anchored to the size of the resident
+        // weights rather than the potentially shared Metal counter.
         let floor = managedInputBudget == nil
             ? min(sizing.selectedTokens, ModelLoadMemory.automaticFitFloorTokens) : sizing.selectedTokens
         let fitLog = Logger(subsystem: "io.github.abgitdev.llmmini", category: "GGUFContextFit")
@@ -2440,7 +2987,7 @@ actor GGUFRuntime {
         let fittedSizing = fittedTokens == sizing.selectedTokens ? sizing : GGUFContextSizingResult(
             selectedTokens: fittedTokens,
             estimatedKVBytes: sizing.estimatedKVBytes / UInt64(max(1, sizing.selectedTokens)) * UInt64(fittedTokens),
-            safeKVBytes: sizing.safeKVBytes, wasAutomaticallyReduced: true)
+            safeKVBytes: sizing.safeKVBytes, wasAutomaticallyReduced: true, limitedByGPU: true)
         _ = try ownership.acquireVocab { llama_model_get_vocab(model) }
         let templateSource = llama_model_chat_template(model, nil).map {
             String(cString: $0)
@@ -2452,6 +2999,8 @@ actor GGUFRuntime {
             promptFamily = .onyxATEM
         } else if let templateSource, GemmaToolProtocol.supports(template: templateSource) {
             promptFamily = .gemmaTools
+        } else if let templateSource, GGUFPromptFormatter.supportsQwen4(templateSource) {
+            promptFamily = .qwen4
         } else if let templateSource,
                   templateSource.contains("<|turn>"),
                   templateSource.contains("<turn|>") {
@@ -2468,6 +3017,17 @@ actor GGUFRuntime {
             throw GGUFRuntimeError.contextCreationFailed
         }
         try ownership.acquireBatch { llama_batch_ext_init(context) }
+        if let head, draftDepth > 0 {
+            if let draft = try makeDraft(head: head, depth: draftDepth, model: model, context: context,
+                                         vocabularySize: llama_vocab_n_tokens(llama_model_get_vocab(model)),
+                                         parameters: contextParameters(allocatedContext), cancellation: cancellation) {
+                try ownership.attachDraft(draft)
+                if GGUFContextFitPolicy.check(ownBytes: ownBytes(), limitBytes: limitBytes) == .doesNotFit {
+                    ownership.discardDraft()
+                    llama_set_embeddings_nextn(context, false, false)
+                }
+            }
+        }
         let resources = try ownership.transfer()
         try cancellation.check()
         return GGUFRuntime(
@@ -2479,9 +3039,85 @@ actor GGUFRuntime {
             templateSource: templateSource,
             projectorURL: projectorURL,
             managedInputBudget: managedInputBudget,
+            loadedWeightBytes: modelBytes,
             gpuOwnBytes: gpuOwnBytes,
             gpuLimitBytes: limitBytes
         )
+    }
+
+    /// Builds the draft side the way upstream does
+    /// (`common_speculative_init_result`, `common_speculative_impl_draft_mtp`):
+    /// an MTP context on the head's model sized like the target, target rows
+    /// on the device when possible, host rows otherwise. Any mismatch or
+    /// failure returns nil and the target runs plain; only cancellation throws.
+    private static func makeDraft(head: GGUFMTPHead, depth: Int, model: OpaquePointer, context: OpaquePointer,
+                                  vocabularySize: Int32, parameters: llama_context_params,
+                                  cancellation: GGUFLoadCancellation) throws -> GGUFDraftResources? {
+        let log = Logger(subsystem: "io.github.abgitdev.llmmini", category: "GGUFSpeculative")
+        let recurrent = llama_model_is_recurrent(model) || llama_model_is_hybrid(model)
+        guard !recurrent || llama_n_rs_seq(context) >= UInt32(depth) else {
+            log.info("draft disabled: no recurrent rollback")
+            return nil
+        }
+        var headModel: OpaquePointer?
+        var draftContext: OpaquePointer?
+        var built = false
+        defer {
+            if !built {
+                if let draftContext { llama_free(draftContext) }
+                if let headModel { llama_model_free(headModel) }
+                llama_set_embeddings_nextn(context, false, false)
+            }
+        }
+        if case .separate(let url) = head.location {
+            guard let files = try? GGUFValidatedFiles.open(primary: url) else { return nil }
+            var headParameters = GGUFLoadPolicy.modelParameters(isLocalVolume: GGUFLoadPolicy.isLocalVolume(url),
+                                                                mappedEmbeddingBytes: 0)
+            headParameters.load_mtp = true
+            do {
+                headModel = try GGUFNativeModelLoad.load(url: url, parameters: headParameters, cancellation: cancellation,
+                    loader: { _, parameters in GGUFNativeModelLoad.loadFiles(files, parameters) })
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                log.info("draft disabled: separate head did not load")
+                return nil
+            }
+        }
+        let draftModel = headModel ?? model
+        let width = llama_model_n_embd_out(draftModel)
+        guard llama_model_n_layer_nextn(draftModel) == 1, width > 0, width == llama_model_n_embd_out(model),
+              llama_vocab_n_tokens(llama_model_get_vocab(draftModel)) == vocabularySize else {
+            log.info("draft disabled: head does not match the model")
+            return nil
+        }
+        llama_set_embeddings_nextn(context, true, false)
+        var deviceRows = llama_set_embeddings_nextn_dev(context, true)
+#if DEBUG
+        if GGUFMTPHead.hostRowsForTesting, deviceRows { llama_set_embeddings_nextn_dev(context, false); deviceRows = false }
+#endif
+        var draftParameters = parameters
+        draftParameters.ctx_type = LLAMA_CONTEXT_TYPE_MTP
+        draftParameters.n_rs_seq = 0
+        draftParameters.ctx_other = context
+        try cancellation.check()
+        draftContext = llama_init_from_model(draftModel, draftParameters)
+        try cancellation.check()
+        guard let draftContext, llama_get_ctx_other(draftContext) != context else {
+            log.info("draft disabled: no separate draft context")
+            return nil
+        }
+        llama_set_embeddings_nextn(draftContext, true, true)
+        if deviceRows { deviceRows = llama_set_ctx_state_src(draftContext, context) }
+        if !deviceRows {
+            _ = llama_set_ctx_state_src(draftContext, nil)
+            _ = llama_set_embeddings_nextn_dev(context, false)
+        }
+        guard let batch = llama_batch_ext_init(draftContext) else { return nil }
+        built = true
+        log.info("draft ready: depth \(depth, privacy: .public), rows \(deviceRows ? "device" : "host", privacy: .public)")
+        return GGUFDraftResources(model: headModel, context: draftContext, batch: batch, depth: depth,
+                                  width: Int(width), deviceRows: deviceRows, release: .init())
     }
 
     func generate(
@@ -2583,6 +3219,7 @@ actor GGUFRuntime {
         let memory = llama_get_memory(context)
         reusableEvaluatedTokens = []
         reusableCacheEpoch = nil
+        draftSyncedTokens = nil
         tracePreviousPromptTokens = []
         tracePreviousEvaluatedTokens = []
         llama_memory_clear(memory, true)
@@ -2716,15 +3353,17 @@ actor GGUFRuntime {
             try managedInputBudget?.validatePreparedTokenCount(prepared.tokens.count)
         } else if options.validateSourceImmediatelyBeforeDispatch != nil { throw KnowledgeError.stale }
         let memory = llama_get_memory(context)
+        let architecture = GGUFTextPrefixReusePolicy.architecture(of: model)
         let recurrentState = llama_model_is_recurrent(model) || llama_model_is_hybrid(model)
         let recurrentCheckpoint = recurrentState
-            && GGUFCacheReuseRule.allowsRecurrentCheckpoint(
-                architecture: GGUFTextPrefixReusePolicy.architecture(of: model), inklingProtocol: inklingProtocol)
+            && GGUFCacheReuseRule.allowsRecurrentCheckpoint(architecture: architecture, inklingProtocol: inklingProtocol)
+        let recurrentAppend = recurrentState
+            && GGUFCacheReuseRule.continuesRecurrentState(architecture: architecture, inklingProtocol: inklingProtocol)
         // A reduced sliding-window cache cannot shift (llama.cpp reports
         // can_shift false for it), but trims and checkpoints are exact by
         // `GGUFCacheReuseRule`; nothing here shifts positions.
         let reuseSupported = prepared.multimodal == nil
-            && ((recurrentState && inklingProtocol) || recurrentCheckpoint
+            && (recurrentAppend || recurrentCheckpoint
                 || !recurrentState && (llama_memory_can_shift(memory) || slidingWindowTokens != nil))
         if let inspection = options.contextInspection, prepared.multimodal == nil {
             let runID = inspection.recorder.snapshot.runID
@@ -2756,22 +3395,33 @@ actor GGUFRuntime {
             slidingWindow: slidingWindowTokens, checkpointTokens: previousCheckpoint?.tokenCount,
             allowRecurrentCheckpoint: recurrentCheckpoint)
 
+        // Speculation only on text turns, with the head set up at load and
+        // the setting still on; a draft cache out of step means a cold start.
+        let speculating = draftBackend != nil && AppSettings.speculativeDecoding && prepared.multimodal == nil
+        let draftReady = speculating ? draftSyncedTokens : nil
+        let mtpStatus: MTPPassStatus? = draftBackend == nil ? nil
+            : !AppSettings.speculativeDecoding ? .disabled : prepared.multimodal != nil ? .visualInput : .ready
+
         // Transactional invalidation: cancellation or any failure leaves no
         // metadata that could make the next pass trust a partial cache.
         reusableEvaluatedTokens = []
         reusableCacheEpoch = nil
         promptCheckpoint = nil
+        draftSyncedTokens = nil
 
         var decodeStartIndex = 0
         switch reuseAction {
-        case .keep(let keep) where retainMemoryPrefix(tokenCount: keep, previousTokenCount: cachedTokenCount,
-                                                      extendsOnly: recurrentState):
+        case .keep(let keep) where (!speculating
+                || draftReady == keep && draftBackend?.draftPositionMax == Int32(keep - 1))
+            && retainMemoryPrefix(tokenCount: keep, previousTokenCount: cachedTokenCount, extendsOnly: recurrentState):
             decodeStartIndex = keep
-        case .restoreCheckpoint(let tokens) where previousCheckpoint?.restore(context: context) == true:
+        case .restoreCheckpoint(let tokens) where !speculating && previousCheckpoint?.restore(context: context) == true:
             decodeStartIndex = tokens
         default:
             llama_memory_clear(memory, true)
         }
+        if speculating, decodeStartIndex == 0 { draftBackend?.reset() }
+        let promptDraft = speculating ? draftBackend : nil
         let softInterruption = options.passCapture
         var safelyEvaluatedPrompt = decodeStartIndex
         var safelyEvaluatedGenerated: [llama_token] = []
@@ -2783,6 +3433,7 @@ actor GGUFRuntime {
                 reusableEvaluatedTokens = Array(prepared.tokens.prefix(safelyEvaluatedPrompt)) + safelyEvaluatedGenerated
                 reusableCacheEpoch = options.cacheEpoch
                 promptCheckpoint = newPromptCheckpoint
+                if speculating { draftSyncedTokens = reusableEvaluatedTokens.count }
             }
             if softInterruption?.wasRequested == true {
                 softInterruption?.recordCacheRetention(reusableEvaluatedTokens.isEmpty ? "discarded_or_unsupported" : "gguf_evaluated_prefix",
@@ -2858,15 +3509,17 @@ actor GGUFRuntime {
             do {
                 if let checkpointAt, checkpointAt > decodeStartIndex {
                     try decodeTextPrompt(Array(prepared.tokens.prefix(checkpointAt)), startingAt: decodeStartIndex,
-                        progress: options.promptProcessingProgress, evaluated: { safelyEvaluatedPrompt = $0 })
+                        progress: options.promptProcessingProgress, draft: promptDraft,
+                        evaluated: { safelyEvaluatedPrompt = $0 })
                     newPromptCheckpoint = GGUFPromptCheckpoint.save(context: context, tokenCount: checkpointAt)
-                    try decodeTextPrompt(prepared.tokens, startingAt: checkpointAt,
+                    try decodeTextPrompt(prepared.tokens, startingAt: checkpointAt, draft: promptDraft,
                         evaluated: { safelyEvaluatedPrompt = $0 })
                 } else {
                     try decodeTextPrompt(
                         prepared.tokens,
                         startingAt: decodeStartIndex,
                         progress: options.promptProcessingProgress,
+                        draft: promptDraft,
                         evaluated: { safelyEvaluatedPrompt = $0 }
                     )
                 }
@@ -2879,6 +3532,7 @@ actor GGUFRuntime {
                 // measurement instead of moving its percentage backwards.
                 options.promptProcessingProgress?.finish()
                 llama_memory_clear(memory, true)
+                promptDraft?.reset()
                 decodeStartIndex = 0
                 safelyEvaluatedPrompt = 0
                 newPromptCheckpoint = nil
@@ -2889,7 +3543,8 @@ actor GGUFRuntime {
                     }
                 }
                 do {
-                    try decodeTextPrompt(prepared.tokens, startingAt: 0, evaluated: { safelyEvaluatedPrompt = $0 })
+                    try decodeTextPrompt(prepared.tokens, startingAt: 0, draft: promptDraft,
+                        evaluated: { safelyEvaluatedPrompt = $0 })
                 } catch { if !(error is CancellationError) { cacheIsValid = false }; throw error }
             } catch { cacheIsValid = false; throw error }
             position = Int32(prepared.tokens.count)
@@ -2934,11 +3589,13 @@ actor GGUFRuntime {
         var pendingRepetitionUTF8: [UInt8] = []
         var pendingForeignVisibleBytes: [UInt8] = []
         var safeForeignText = ""
-        let budget = reasoningBudgetTracker(options.reasoningBudget, renderedSuffix: prepared.renderedSuffix,
+        let reasoningBudget = options.isAgentPass ? options.reasoningBudget
+            : ReasoningBudgetPolicy.fittedChatTokens(options.reasoningBudget, outputLimit: prepared.outputLimit)
+        let budget = reasoningBudgetTracker(reasoningBudget, renderedSuffix: prepared.renderedSuffix,
             isAgentPass: options.usesAgentDecoding, level: options.reasoningStrength,
             codeGuard: options.isAgentPass && AgentReasoningDiscipline.guardsCode(
                 kind: options.passCapture?.reasoningBudgetKind, phase: options.passCapture?.reasoningPhase))
-        budget?.recordLimit(budget: options.reasoningBudget, inspection: options.contextInspection)
+        budget?.recordLimit(budget: reasoningBudget, inspection: options.contextInspection)
         var measuredSegment = ReasoningSegmentTracker(renderedSuffix: prepared.renderedSuffix)
         var inklingSpeller = InklingToolProtocol.SegmentSpeller()
         options.generationTokenProgress?.prepare(renderedSuffix: prepared.renderedSuffix)
@@ -2953,25 +3610,38 @@ actor GGUFRuntime {
         var agentReasoningBytes: [UInt8] = []
         var harmonyBoundary = harmonyProtocol ? HarmonyToolProtocol.Stream(renderedSuffix: prepared.renderedSuffix) : nil
         var harmonyBoundaryUTF8: [UInt8] = []
-        if let opener = GGUFGemmaThoughtPrefill.echo(family: promptFamily, renderedSuffix: prepared.renderedSuffix) {
+        if promptFamily == .qwen4, prepared.renderedSuffix.hasSuffix("<think>") {
+            continuation.yield(.chunk("<think>"))
+        } else if let opener = GGUFGemmaThoughtPrefill.echo(family: promptFamily, renderedSuffix: prepared.renderedSuffix) {
             continuation.yield(.chunk(opener))
             nativeToolOutput = opener
+        }
+        if let inspection = options.contextInspection, let mtpStatus {
+            inspection.recorder.update(inspection.id) { $0.mtpStatus = mtpStatus }
+        }
+        var speculation = speculating ? GGUFSpeculation(depth: draftBackend?.depth ?? 0) : nil
+        // Cancellation, a stop or an error between verifications: no
+        // unverified proposal stays in either cache.
+        defer {
+            if speculation?.hasUnverifiedTail == true, let draftBackend,
+               speculation?.settle(at: position, backend: draftBackend) != true { cacheIsValid = false }
         }
         while generated < prepared.outputLimit {
             let tokenStarted = ContinuousClock.now
             try Task.checkCancellation()
             guard let sampler else { throw GGUFRuntimeError.contextCreationFailed }
             let token: llama_token
+            let sampleIndex = speculation?.sampleIndex ?? -1
             if let forced = budget?.nextForcedToken() {
                 // The sampler chain (grammar included) must see the forced
                 // token as if it had chosen it.
                 token = llama_token(forced)
                 llama_sampler_accept(sampler, token)
             } else {
-                if let budget, budget.refusesOpening, let logits = llama_get_logits_ith(context, -1) {
+                if let budget, budget.refusesOpening, let logits = llama_get_logits_ith(context, sampleIndex) {
                     for id in budget.openIDs { logits[id] = -.infinity }
                 }
-                token = llama_sampler_sample(sampler, context, -1)
+                token = llama_sampler_sample(sampler, context, sampleIndex)
             }
 #if DEBUG
             GGUFTokenObserverForTesting.sampled?(Int(token))
@@ -3070,15 +3740,25 @@ actor GGUFRuntime {
                 }
             }
 
-            llama_batch_ext_clear(batch)
-            do {
-                try ggufBatchAdd(batch, token: token, position: position, logits: true)
-            } catch {
-                cacheIsValid = false
-                throw error
-            }
             let decodeStarted = ContinuousClock.now
-            let decode = llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch)
+            var decode: Int32 = 0
+            if speculation != nil, let draftBackend {
+                // Only this verified token is committed; proposals evaluated
+                // with it stay unverified until the sampler emits them.
+                do {
+                    _ = try speculation!.commit(token, at: position,
+                        remaining: prepared.outputLimit - generated - 1, backend: draftBackend)
+                } catch { cacheIsValid = false; throw error }
+            } else {
+                llama_batch_ext_clear(batch)
+                do {
+                    try ggufBatchAdd(batch, token: token, position: position, logits: true)
+                } catch {
+                    cacheIsValid = false
+                    throw error
+                }
+                decode = llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch)
+            }
             if let inspection = options.contextInspection {
                 let elapsed = ContextInspectionRecorder.seconds(decodeStarted.duration(to: .now))
                 inspection.recorder.recordDecodeTime(inspection.id,
@@ -3127,19 +3807,27 @@ actor GGUFRuntime {
         }
 #endif
 
+        // A stop between verifications leaves proposals after the last
+        // emitted token; both caches must end at that token before reuse.
+        var settled = true
+        if speculation?.hasUnverifiedTail == true, let draftBackend {
+            settled = speculation!.settle(at: position, backend: draftBackend)
+            if !settled { cacheIsValid = false }
+        }
         if GGUFTextPrefixReusePolicy.isEnabled,
-           reuseSupported,
+           reuseSupported, settled,
            prepared.multimodal == nil {
             reusableEvaluatedTokens = prepared.tokens + evaluatedGeneratedTokens
             reusableCacheEpoch = options.cacheEpoch
             promptCheckpoint = newPromptCheckpoint
+            if speculating { draftSyncedTokens = reusableEvaluatedTokens.count }
         }
         let elapsed = max(0.001, start.duration(to: .now).seconds)
         if let inspection = options.contextInspection {
             inspection.recorder.update(inspection.id) {
                 $0.decodeSeconds = ContextInspectionRecorder.seconds(start.duration(to: .now))
                 $0.generationTokens = generated
-                $0.draftedTokens = 0; $0.acceptedTokens = 0
+                $0.draftedTokens = speculation?.drafted ?? 0; $0.acceptedTokens = speculation?.accepted ?? 0
                 $0.completed = true
             }
         }
@@ -3152,6 +3840,8 @@ actor GGUFRuntime {
             evaluatedPromptTokens: prepared.multimodal == nil ? prepared.tokens.count - decodeStartIndex : nil,
             prefillSeconds: prefillSeconds,
             prefixReuseSupported: GGUFTextPrefixReusePolicy.isEnabled && reuseSupported,
+            draftedTokens: speculation?.drafted,
+            acceptedTokens: speculation?.accepted,
             endedInsideReasoning: options.isAgentPass && AgentReasoningRecoveryPolicy.endsInsideReasoning(
                 inklingProtocol ? InklingToolProtocol.visibleText(String(decoding: agentReasoningBytes, as: UTF8.self))
                     : String(decoding: agentReasoningBytes, as: UTF8.self), initiallyOpen: startedInsideReasoning)
@@ -3238,6 +3928,7 @@ actor GGUFRuntime {
         _ tokens: [llama_token],
         startingAt startIndex: Int,
         progress: PromptProcessingProgress? = nil,
+        draft: GGUFNativeDraftBackend? = nil,
         evaluated: ((Int) -> Void)? = nil
     ) throws {
         guard startIndex >= 0, startIndex < tokens.count else {
@@ -3270,6 +3961,9 @@ actor GGUFRuntime {
             guard promptDecode == 0 else {
                 throw GGUFRuntimeError.decodeFailed(promptDecode)
             }
+            // The draft cache follows every target batch (upstream: process()).
+            try draft?.catchUp(tokens[(startIndex + relativeRange.lowerBound)..<(startIndex + relativeRange.upperBound)],
+                               at: Int32(startIndex + relativeRange.lowerBound))
             evaluated?(startIndex + relativeRange.upperBound)
             if relativeRange.upperBound < remainingTokens, let progress,
                ProcessInfo.processInfo.systemUptime - lastProgressTime >= PromptProcessingProgress.refreshInterval {
@@ -3640,6 +4334,12 @@ actor GGUFRuntime {
             output = [CChar](repeating: 0, count: Int(-count))
             count = llama_token_to_piece(vocab, token, &output, Int32(output.count), 0, preserveSpecialMarkers)
         }
+        if count == 0, promptFamily == .qwen4, !preserveSpecialMarkers {
+            // The stream needs both thought markers to separate reasoning from
+            // the answer, even when the vocabulary marks them as control tokens.
+            let marker = tokenBytes(token, special: true)
+            if marker == Array("<think>".utf8) || marker == Array("</think>".utf8) { return marker }
+        }
         guard count > 0 else { return [] }
         return output.prefix(Int(count)).map { UInt8(bitPattern: $0) }
     }
@@ -3648,7 +4348,7 @@ actor GGUFRuntime {
     /// A rendering error is reported instead of silently changing its protocol.
     private func nativeToolPrompt(_ messages: [GGUFChatMessage], options: GGUFPromptOptions,
                                   mediaMarker: String?) throws -> String? {
-        guard let templateSource, options.tools != nil || harmonyProtocol || inklingProtocol
+        guard let templateSource, options.tools != nil || harmonyProtocol || inklingProtocol || promptFamily == .qwen4
             || options.isAgentPass && templateSource.contains("preserve_thinking") else { return nil }
         let eos = llama_vocab_eos(vocab)
         let eosText = eos >= 0 ? String(decoding: tokenBytes(eos, special: true), as: UTF8.self) : ""

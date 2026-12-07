@@ -1109,6 +1109,11 @@ final class Build110AgentUXTests: XCTestCase {
 }
 
 final class MarkdownTableParsingPolicyTests: XCTestCase {
+    private func table(_ source: String) -> MarkdownTableBlock? {
+        for case .table(let table) in MarkdownTableParsingPolicy.blocks(in: source) { return table }
+        return nil
+    }
+
     func testExtractsBoundedGFMTableBetweenTextBlocks() {
         let blocks = MarkdownTableParsingPolicy.blocks(in: """
             Before
@@ -1130,15 +1135,134 @@ final class MarkdownTableParsingPolicyTests: XCTestCase {
                 rows: [
                     ["0", "Infrastructure"],
                     ["1–2", "Model and moves"],
-                ]
+                ],
+                alignments: [.leading, .trailing]
             ))
         )
         XCTAssertEqual(blocks[2], .text("After"))
     }
 
     func testOrdinaryPipeTextDoesNotBecomeATable() {
-        let source = "A | B without a separator row"
-        XCTAssertEqual(MarkdownTableParsingPolicy.blocks(in: source), [.text(source)])
+        for source in ["A | B without a separator row", "Use `a | b` here\n---", "A | B\n---\nC | D", "x\n|---|---|"] {
+            XCTAssertEqual(MarkdownTableParsingPolicy.blocks(in: source), [.text(source)], source)
+        }
+    }
+
+    func testAlignmentMarkersAreKept() {
+        XCTAssertEqual(table("| L | C | R | D |\n|:---|:---:|---:|-|\n| a | b | c | d |")?.alignments,
+                       [.leading, .center, .trailing, .leading])
+    }
+
+    func testEscapedPipesAndPipesInCodeSpansStayInTheirCell() {
+        let parsed = table("""
+            | Expression | Meaning |
+            |---|---|
+            | `a | b` | either |
+            | x \\| y | literal |
+            | `c \\| d` | escaped in code |
+            | ``e | `f` | g`` | double ticks |
+            | `open | not code |
+            """)
+        XCTAssertEqual(parsed?.rows, [
+            ["`a | b`", "either"],
+            ["x \\| y", "literal"],
+            ["`c | d`", "escaped in code"],
+            ["``e | `f` | g``", "double ticks"],
+            ["`open", "not code"],
+        ])
+    }
+
+    func testOuterPipesAreOptionalAndRowsAreEvened() {
+        XCTAssertEqual(table("Name | Value\n--- | ---\nAlpha | 1\nBeta | 2"),
+                       .init(headers: ["Name", "Value"], rows: [["Alpha", "1"], ["Beta", "2"]]))
+        XCTAssertEqual(table("| A | B | C |\n|---|---|---|\n| 1 |\n| 1 | 2 | 3 | 4 |\n| only one cell |\n| x | y | z |")?.rows, [
+            ["1", "", ""], ["1", "2", "3"], ["only one cell", "", ""], ["x", "y", "z"],
+        ])
+        XCTAssertEqual(table("| One |\n|---|\n| 1 |"), .init(headers: ["One"], rows: [["1"]]))
+    }
+
+    func testTablesInQuotesListsAndWithManyColumnsAreTables() {
+        XCTAssertEqual(table("> | A | B |\n> |---|---|\n> | 1 | 2 |"), .init(headers: ["A", "B"], rows: [["1", "2"]]))
+        XCTAssertEqual(table("1. Item\n   | A | B |\n   |---|---|\n   | 1 | 2 |")?.rows, [["1", "2"]])
+        let headers = (1...12).map { "H\($0)" }
+        let source = ([headers, headers.map { _ in "---" }, headers.map { $0.lowercased() }])
+            .map { "| " + $0.joined(separator: " | ") + " |" }.joined(separator: "\n")
+        XCTAssertEqual(table(source)?.headers, headers)
+        let tooMany = (0...MarkdownTableParsingPolicy.maximumColumns).map(String.init)
+        let wide = [tooMany, tooMany.map { _ in "-" }].map { $0.joined(separator: "|") }.joined(separator: "\n")
+        XCTAssertEqual(MarkdownTableParsingPolicy.blocks(in: wide), [.text(wide)])
+    }
+
+    func testParagraphsDirectlyAroundATableAndTwoTablesStaySeparate() {
+        XCTAssertEqual(MarkdownTableParsingPolicy.blocks(in: "Intro:\n| A | B |\n|---|---|\n| 1 | 2 |\nAfter it.\n\n| C |\n|---|\n| 3 |"), [
+            .text("Intro:"),
+            .table(.init(headers: ["A", "B"], rows: [["1", "2"]])),
+            .text("After it."),
+            .table(.init(headers: ["C"], rows: [["3"]])),
+        ])
+    }
+
+    func testALongTableContinuesUnderItsHeaderInsteadOfTurningIntoText() {
+        let rows = (1...(MarkdownTableParsingPolicy.maximumRows + 5)).map { "| \($0) | row |" }
+        let blocks = MarkdownTableParsingPolicy.blocks(in: (["| N | Name |", "|---|---|"] + rows).joined(separator: "\n"))
+        guard blocks.count == 2, case .table(let first) = blocks[0], case .table(let second) = blocks[1] else {
+            return XCTFail("\(blocks)")
+        }
+        XCTAssertEqual(first.rows.count, MarkdownTableParsingPolicy.maximumRows)
+        XCTAssertEqual(second.headers, ["N", "Name"])
+        XCTAssertEqual(second.rows.last, ["\(MarkdownTableParsingPolicy.maximumRows + 5)", "row"])
+    }
+
+    /// Every state of a table being written: the header is a table at once,
+    /// and no half-written row is ever left as text under it.
+    func testATableBeingWrittenIsATableFromItsFirstLine() {
+        let intro = MarkdownTableParsingPolicy.Block.text("Here:")
+        XCTAssertEqual(MarkdownTableParsingPolicy.blocks(in: "Here:\n\n| Name | Val"),
+                       [intro, .table(.init(headers: ["Name", "Val"], rows: []))])
+        for partial in ["|", "|--", "|---|-", "| :---: | --"] {
+            XCTAssertEqual(MarkdownTableParsingPolicy.blocks(in: "Here:\n\n| Name | Value |\n" + partial).last.flatMap {
+                if case .table(let table) = $0 { table.headers } else { nil }
+            }, ["Name", "Value"], partial)
+        }
+        XCTAssertEqual(table("| Name | Value |\n| :---: | --")?.alignments, [.center, .leading])
+        let rows = ["|", "| On", "| One | 1", "| One | 1 |"]
+        let expected: [[[String]]] = [[], [["On", ""]], [["One", "1"]], [["One", "1"]]]
+        for (row, cells) in zip(rows, expected) {
+            let blocks = MarkdownTableParsingPolicy.blocks(in: "Here:\n\n| Name | Value |\n|---|---|\n" + row)
+            XCTAssertEqual(blocks, [intro, .table(.init(headers: ["Name", "Value"], rows: cells))], row)
+        }
+        XCTAssertEqual(MarkdownTableParsingPolicy.blocks(in: "A sentence | with a pipe"), [.text("A sentence | with a pipe")])
+    }
+
+    func testShortColumnsKeepOneLineAndLongColumnsShareTheRest() {
+        let minimum: [CGFloat] = [60, 80, 90]
+        let natural: [CGFloat] = [70, 200, 600]
+        XCTAssertEqual(MarkdownTableLayoutPolicy.columnWidths(minimum: minimum, natural: natural, available: 1_000), natural)
+        XCTAssertEqual(MarkdownTableLayoutPolicy.columnWidths(minimum: minimum, natural: natural, available: 870), natural)
+        let shared = MarkdownTableLayoutPolicy.columnWidths(minimum: minimum, natural: natural, available: 500)
+        XCTAssertLessThanOrEqual(shared.reduce(0, +), 500)
+        XCTAssertGreaterThanOrEqual(shared.reduce(0, +), 497)
+        XCTAssertEqual(shared[0], 70)
+        XCTAssertEqual(shared[1], 200)
+        XCTAssertEqual(shared[2], 230)
+        let narrowest = [60, MarkdownTableLayoutPolicy.narrowestWrappingColumnWidth, MarkdownTableLayoutPolicy.narrowestWrappingColumnWidth]
+        XCTAssertEqual(MarkdownTableLayoutPolicy.columnWidths(minimum: minimum, natural: natural, available: 200), narrowest)
+        XCTAssertEqual(MarkdownTableLayoutPolicy.columnWidths(minimum: minimum, natural: natural, available: nil), narrowest)
+        XCTAssertEqual(MarkdownTableLayoutPolicy.columnWidths(minimum: [50, 60], natural: [80, 90], available: 120), [60, 60])
+        XCTAssertEqual(MarkdownTableLayoutPolicy.columnWidths(minimum: [60, 80], natural: [30, 200], available: 150), [30, 120])
+        XCTAssertEqual(MarkdownTableLayoutPolicy.scrollingColumnWidths(minimum: [60, 80, 90], natural: [70, 200, 900]),
+                       [70, 200, MarkdownTableLayoutPolicy.scrollingColumnWidth])
+    }
+
+    func testTheNarrowestCellKeepsWordsWholeButBreaksAddressesAndChinese() {
+        let word = MarkdownTableLayoutPolicy.minimumCellWidth("Тестировщик")
+        XCTAssertGreaterThan(word, MarkdownTableLayoutPolicy.minimumCellWidth("Роль"))
+        XCTAssertLessThan(word, MarkdownTableLayoutPolicy.maximumUnbreakableWidth)
+        XCTAssertEqual(MarkdownTableLayoutPolicy.minimumCellWidth("a"), MarkdownTableLayoutPolicy.minimumColumnWidth)
+        XCTAssertEqual(MarkdownTableLayoutPolicy.minimumCellWidth("https://example.com/" + String(repeating: "path/", count: 30)),
+                       MarkdownTableLayoutPolicy.maximumUnbreakableWidth)
+        XCTAssertLessThan(MarkdownTableLayoutPolicy.minimumCellWidth("最后一行必须完整显示无论窗口多宽或多窄"), 70)
+        XCTAssertEqual(MarkdownTableLayoutPolicy.minimumCellWidth(""), 0)
     }
 }
 

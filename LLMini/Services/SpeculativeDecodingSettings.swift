@@ -23,7 +23,7 @@ struct SpeculativeDecodingSettingsSection: View {
             Toggle("Speculative decoding", isOn: $enabled)
                 .toggleStyle(LLMiniToggleStyle())
                 .accessibilityIdentifier("settings.speculativeDecoding")
-            Text("Speeds up supported models using trained MTP heads or matching text. Text may differ slightly from normal decoding because numbers are rounded. Requires native MLX.")
+            Text("Speeds up supported models using trained MTP heads or matching text. Text may differ slightly from normal decoding because numbers are rounded. Works with native MLX, and with GGUF models that include a trained MTP head (loaded with this setting on).")
                 .font(LLMiniType.caption).foregroundStyle(LLMiniUI.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

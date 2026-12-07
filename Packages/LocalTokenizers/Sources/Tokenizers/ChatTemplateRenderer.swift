@@ -86,7 +86,7 @@ public enum ChatTemplateRenderer {
     }
 
     public static func render(template: String, context: [String: Any]) throws -> String {
-        let compiled = try Template(template, with: .init(lstripBlocks: true, trimBlocks: true))
+        let compiled = try Template(TemplateKeywordVariables.rewritten(template), with: .init(lstripBlocks: true, trimBlocks: true))
         var values: [String: Jinja.Value] = [:]
         for (key, value) in context {
             if key == "messages", let messages = value as? [Any?] {
@@ -106,4 +106,129 @@ private protocol OptionalTemplateValue {
 
 extension Optional: OptionalTemplateValue {
     fileprivate var templateValue: Any? { map { $0 as Any } }
+}
+
+/// swift-jinja 2.x lexes the tag names `call`, `filter`, `generation` and `macro`
+/// as keywords (fixed in 3.3.0), so a template that binds one as a variable, as in
+/// `{% for call in … %}`, fails to parse although Jinja2 accepts it. Renaming only
+/// that variable, in code outside strings, to a name the template lacks keeps its output.
+public enum TemplateKeywordVariables {
+    static let names: Set<String> = ["call", "filter", "generation", "macro"]
+
+    public static func rewritten(_ source: String) -> String {
+        let bytes = Array(source.utf8)
+        var bound = Set<String>()
+        scan(bytes) { tag, words in
+            guard tag, let first = words.first?.name else { return }
+            if first == "for" {
+                for word in words.dropFirst() {
+                    if word.name == "in" { break }
+                    if names.contains(word.name) { bound.insert(word.name) }
+                }
+            } else if first == "set", words.count > 1, names.contains(words[1].name) {
+                bound.insert(words[1].name)
+            }
+        }
+        guard !bound.isEmpty else { return source }
+        var replacement: [String: [UInt8]] = [:]
+        for name in bound {
+            var candidate = name + "_var"
+            while source.contains(candidate) { candidate += "_" }
+            replacement[name] = Array(candidate.utf8)
+        }
+        var edits: [(range: Range<Int>, with: [UInt8])] = []
+        scan(bytes) { tag, words in
+            for (index, word) in words.enumerated() where word.isVariable && bound.contains(word.name) {
+                if tag && index == 0 { continue }
+                edits.append((word.range, replacement[word.name]!))
+            }
+        }
+        var result = bytes
+        for edit in edits.reversed() { result.replaceSubrange(edit.range, with: edit.with) }
+        return String(decoding: result, as: UTF8.self)
+    }
+
+    /// `isVariable` is false for an attribute, a filter or test name and a
+    /// keyword argument's name.
+    private struct Word {
+        let name: String
+        let range: Range<Int>
+        let isVariable: Bool
+    }
+
+    /// Calls `region` for each `{{ }}` (tag false) and `{% %}` (tag true) with
+    /// its identifiers in order. Comments, text and `{% raw %}` bodies are skipped.
+    private static func scan(_ bytes: [UInt8], region: (_ tag: Bool, _ words: [Word]) -> Void) {
+        func at(_ index: Int, _ text: String) -> Bool {
+            let pattern = Array(text.utf8)
+            return index + pattern.count <= bytes.count && Array(bytes[index..<index + pattern.count]) == pattern
+        }
+        func isStart(_ byte: UInt8) -> Bool { byte == 95 || (65...90).contains(byte) || (97...122).contains(byte) }
+        func isPart(_ byte: UInt8) -> Bool { isStart(byte) || (48...57).contains(byte) }
+        func isSpace(_ byte: UInt8) -> Bool { [9, 10, 13, 32].contains(byte) }
+        var index = 0
+        while index < bytes.count {
+            if at(index, "{#") {
+                var end = index + 2
+                while end < bytes.count, !at(end, "#}") { end += 1 }
+                index = end + 2
+                continue
+            }
+            guard at(index, "{{") || at(index, "{%") else { index += 1; continue }
+            let tag = at(index, "{%")
+            let close = tag ? "%}" : "}}"
+            var words: [Word] = []
+            var position = index + 2
+            var depth = 0
+            var lastSignificant: UInt8 = 0
+            var adjacent: [String] = []
+            while position < bytes.count, !at(position, close) {
+                let byte = bytes[position]
+                if byte == 39 || byte == 34 {
+                    position += 1
+                    while position < bytes.count, bytes[position] != byte {
+                        position += bytes[position] == 92 ? 2 : 1
+                    }
+                    position += 1
+                    lastSignificant = byte
+                    adjacent = []
+                } else if isStart(byte) {
+                    let start = position
+                    while position < bytes.count, isPart(bytes[position]) { position += 1 }
+                    var next = position
+                    while next < bytes.count, isSpace(bytes[next]) { next += 1 }
+                    let assigns = next < bytes.count && bytes[next] == 61
+                        && !(next + 1 < bytes.count && bytes[next + 1] == 61)
+                    let name = String(decoding: bytes[start..<position], as: UTF8.self)
+                    let isTestName = adjacent.last == "is" || adjacent.suffix(2) == ["is", "not"]
+                    let isVariable = lastSignificant != 46 && lastSignificant != 124 && !isTestName
+                        && !(assigns && depth > 0)
+                    words.append(Word(name: name, range: start..<position, isVariable: isVariable))
+                    lastSignificant = bytes[position - 1]
+                    adjacent.append(name)
+                } else if (48...57).contains(byte) {
+                    while position < bytes.count, isPart(bytes[position]) || bytes[position] == 46 { position += 1 }
+                    lastSignificant = byte
+                    adjacent = []
+                } else {
+                    if byte == 40 || byte == 91 || byte == 123 { depth += 1 }
+                    if byte == 41 || byte == 93 || byte == 125 { depth -= 1 }
+                    if !isSpace(byte) { lastSignificant = byte; adjacent = [] }
+                    position += 1
+                }
+            }
+            region(tag, words)
+            index = position + 2
+            if tag, words.first?.name == "raw" {
+                while index < bytes.count {
+                    if at(index, "{%") {
+                        var probe = index + 2
+                        while probe < bytes.count, bytes[probe] == 45 || bytes[probe] == 43 || isSpace(bytes[probe]) { probe += 1 }
+                        if at(probe, "endraw") { break }
+                    }
+                    index += 1
+                }
+            }
+        }
+    }
 }

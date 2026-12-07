@@ -663,6 +663,12 @@ enum AgentRuntime {
             let safeDiagnostic = diagnostic.map {
                 result.outcomeKind == .unknown ? $0.unknownMessage : result.content
             }
+            // An argument refusal keeps its fixed text naming the tool, the
+            // reason and the accepted arguments, whether the backend refused
+            // it or the runtime's schema check did.
+            let refusal: String? = result.outcomeKind == .unknown || result.succeeded ? nil
+                : result.error.flatMap { argumentRefusal($0, tool: result.toolName) }
+                    ?? (ComputerAppArgumentRefusal.recognizes(result.content, tool: result.toolName) ? result.content : nil)
             let error: ToolError?
             switch result.error {
             case nil: error = nil
@@ -674,15 +680,15 @@ enum AgentRuntime {
             case .policyRejected, .frozenFocusedCommandMismatch:
                 error = .policyRejected("Native Computer action was rejected")
             case .conflict: error = .conflict("Native Computer state changed")
-            case .invalidArguments, .missingArguments: error = .invalidArguments("Invalid native Computer request")
+            case .invalidArguments, .missingArguments: error = .invalidArguments(refusal ?? "Invalid native Computer request")
             case .unknownTool, .pathNotFound, .skillNotFound, .oldStringNotFound,
-                 .providerFailure: error = .providerFailure(safeDiagnostic ?? failed)
+                 .providerFailure: error = .providerFailure(safeDiagnostic ?? refusal ?? failed)
             case .repetitiveGenerationPause: error = .repetitiveGenerationPause
             }
             let content: String
             if result.outcomeKind == .unknown { content = safeDiagnostic ?? unknown }
             else if case .computerRecoveryRequired(let reason) = error { content = reason.message }
-            else { content = result.succeeded ? (safeDiagnostic ?? succeeded) : (safeDiagnostic ?? failed) }
+            else { content = result.succeeded ? (safeDiagnostic ?? succeeded) : (safeDiagnostic ?? refusal ?? failed) }
             return ToolResult(callID: result.callID, toolName: result.toolName,
                 content: content, error: error, startedAt: result.startedAt,
                 finishedAt: result.finishedAt, attempt: result.attempt,
@@ -690,6 +696,23 @@ enum AgentRuntime {
                 providerWasInvoked: result.providerWasInvokedStorage,
                 processMayHaveStarted: result.processMayHaveStartedStorage,
                 userInstruction: result.userInstruction)
+        }
+
+        /// The runtime's own schema refusal, rebuilt from its typed error. Only
+        /// an argument name the tool accepts is kept, never a model value.
+        static func argumentRefusal(_ error: ToolError, tool: String) -> String? {
+            let names = ComputerAppArgumentRefusal.accepted[tool]?.map(\.name) ?? []
+            let reason: ComputerAppArgumentRefusal.Reason
+            switch error {
+            case .missingArguments(let missing):
+                reason = missing.sorted().first(where: names.contains).map { .missing($0) } ?? .schema
+            case .invalidArguments(let message):
+                if message.hasPrefix("Unknown argument") { reason = .unexpected }
+                else if let name = names.first(where: { message.hasPrefix("Argument \($0) ") }) { reason = .value(name) }
+                else { reason = .schema }
+            default: return nil
+            }
+            return ComputerAppArgumentRefusal.message(tool: tool, reason: reason)
         }
     }
 
@@ -1258,6 +1281,7 @@ enum AgentRuntime {
             case .onyxATEM: promptFamily = "onyxATEM"
             case .gemmaTurn: promptFamily = "gemmaTurn"
             case .gemmaTools: promptFamily = "gemmaTools"
+            case .qwen4: promptFamily = "qwen4"
             case .embedded: promptFamily = "embedded"
             case .generic: promptFamily = "generic"
             case .inkling: promptFamily = "inkling"
